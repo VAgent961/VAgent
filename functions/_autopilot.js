@@ -49,7 +49,7 @@ export function judge(p, used, lang = langOf(p)) {
 const MSA = /(?<![\p{L}])(سوف|لماذا|ماذا|الذي|التي|الذين|ليس|ليست|أريد|تريد|يمكنك|يمكنكم|الآن|هكذا|لذلك|حيث|إنّ|لقد|قمنا|يقوم|تقوم)(?![\p{L}])/u;
 const LEB = /(?<![\p{L}])(و?(شو|رح|هيدا|هيدي|هول|فيك|بدك|بدّك|عم|هلق|هلأ|هلّق|منشان|ليش|كتير|مش|إنت|إنتَ|كيف|لهيك|يلي|اللي|بيّ?ك|ما في))(?![\p{L}])/gu;
 // Latin words the voice knows how to say (tools/marketing-render/voice_ar.py SAY): change both together.
-const SAID_LATIN = new Set('ai agent agents online google email website app dashboard link order instagram vagent message system claude'.split(' '));
+const SAID_LATIN = new Set('ai agent agents online google email website app dashboard link order instagram vagent message system claude meeting session brainstorming feedback design deadline update'.split(' '));
 const bare = (s) => s.replace(/[\u064B-\u0652\u0670]/g, '');
 function notLebanese(p) {
   const lines = p.scenes.map((s) => s.say).join(' ');
@@ -112,7 +112,7 @@ THIS VIDEO IS IN LEBANESE ARABIC (Beirut spoken dialect, Arabic script). These o
 - "say", "title", "items", "chat", "caption", "keyword" and "info" are Lebanese Arabic. Talk like a friendly shop-tech person in Beirut: شو, ليش, هلق, رح, عم, فيك, بدك, هيدا, هيدي, مش, ما في, كتير, منشان, يلي. Never textbook Arabic (no سوف, لماذا, الذي, التي, ليس, يمكنك, الآن, أريد).
 - "say" is heard, not read: write it exactly as a lively young person from Beirut would say it out loud to a friend, e.g. "كيف فينا...", "خلّيني فرجيك...", "هيدا الشي بيوفّر عليك...", "شو رأيك؟". Use spoken verb forms (بيقرا، منحضّر، رح تشوف، ما بقى), never case endings or MSA sentence structure.
 - In "say" only, add a few harakat (shadda, kasra, fatha, damma) ONLY on words a voice could misread (e.g. خلّيني، هَلّق، بيحضّر، مِش). Never put harakat on "اكتب" or on the keyword, and none in titles, items or the caption.
-- Short spoken sentences with ، . ؟ ! punctuation. No symbols, emoji, web addresses or abbreviations in "say". In "say" write tech words in Arabic letters as pronounced; the only Latin words allowed there are AI, agent, online, Google, email, website, app, dashboard, link, order, Instagram, message, system, Claude, and only a few. Scene 1 "say" is at most 9 words and opens on the loss itself (never تخيّل or مرحبا). Steps open with أول شي، تاني شي، تالت شي. Use Western digits.
+- Short spoken sentences with ، . ؟ ! punctuation. No symbols, emoji, web addresses or abbreviations in "say". In "say" write tech words in Arabic letters as pronounced; the only Latin words allowed there are AI, agent, online, Google, email, website, app, dashboard, link, order, Instagram, message, system, Claude, meeting, session, brainstorming, feedback, design, deadline, update. Mix in two to four of them the way people in Beirut really talk (الـ order، الـ deadline). Scene 1 "say" is at most 9 words and opens on the loss itself (never تخيّل or مرحبا). Steps open with أول شي، تاني شي، تالت شي. Use Western digits.
 - Never mention واتساب, مجاني, ببلاش, سعر, كلفة, خصم, اشتراك or money.
 - The customer is a Lebanese owner; the helper talks to them as إنت / إنتي, and every chat bubble is Lebanese too.
 The 7 "say" lines total 50 to 62 words (this replaces the 70 to 85 above). Scene 1 title: at most 3 short words, 18 characters.
