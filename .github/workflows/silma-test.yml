@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [".github/workflows/silma-test.yml", "tools/marketing-render/silma_voice.py", "tools/marketing-render/silma_send.py"]
+    paths: [".github/workflows/silma-test.yml", "va-voice-test/**", "tools/marketing-render/silma_voice.py", "tools/marketing-render/silma_send.py"]
 permissions: { contents: read, id-token: write, actions: read }
 jobs:
   bench:
-    if: "!contains(github.event.head_commit.message, '[resend')"
+    if: "!contains(github.event.head_commit.message, '[resend') && !contains(github.event.head_commit.message, '[round3')"
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -41,3 +41,19 @@ jobs:
           RUN=$(printf '%s' "$MSG" | grep -oE '\[resend [0-9]+\]' | head -1 | grep -oE '[0-9]+')
           gh run download "$RUN" --repo "$GITHUB_REPOSITORY" -n silma-clips -D /tmp/silma
           cd tools/marketing-render && python3 silma_send.py /tmp/silma "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN"
+  round3:  # va-voice-test/round3: "[round3 pick]" compares voices, "[round3 v1]" sends that saved clip to Telegram
+    if: contains(github.event.head_commit.message, '[round3 ')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - env: { MSG: "${{ github.event.head_commit.message }}" }
+        run: |
+          if printf '%s' "$MSG" | grep -qF '[round3 pick]'; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+            pip install -q faster-whisper==1.2.1 'edge-tts>=7.3.1,<8'
+            python3 va-voice-test/round3/score.py
+          else
+            N=$(printf '%s' "$MSG" | grep -oE '\[round3 v[0-9]+\]' | head -1 | grep -oE 'v[0-9]+')
+            python3 va-voice-test/round3/send.py "$N"
+          fi
