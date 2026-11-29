@@ -84,7 +84,7 @@ export async function sendAudition(env, bytes, note) {
   if (!token || !chat) return 'Telegram is not configured';
   const form = new FormData();
   form.set('chat_id', chat); form.set('title', 'VAgent voice test'); form.set('caption', `${note}\n\nReels to review: ${SITE}/marketing`.slice(0, 1024));
-  form.set('audio', new Blob([bytes], { type: 'audio/mpeg' }), 'silma-test.mp3');
+  form.set('audio', new Blob([bytes], { type: 'audio/mpeg' }), `silma-test-${(note.match(/^CLIP (\w+)/) || [])[1] || 'clip'}.mp3`);
   try {
     const r = await fetch(`https://api.telegram.org/bot${token}/sendAudio`, { method: 'POST', body: form, signal: AbortSignal.timeout(20000) });
     return r.ok ? '' : `Telegram answered ${r.status}`;
