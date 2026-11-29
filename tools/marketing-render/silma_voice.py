@@ -1,6 +1,6 @@
 """SILMA TTS v1 (open weights Apache 2.0, code MIT) with the one reference voice its authors allow for commercial use.
 Never use the library's default reference (ar.ref.24k.wav): its authors say it is for demonstration only.
-Another clip you hold the rights to: SILMA_REF=clip.wav (6-8 s) and SILMA_REF_TEXT="its exact words".
+Another clip you hold the rights to: SILMA_REF_LOCAL=clip.wav (6-8 s) and SILMA_REF_TEXT="its exact words".
   python3 silma_voice.py bench post.json outdir   speak a post's lines in each variant, report speed and transcriber score"""
 import json, os, re, sys, time, types
 from importlib.resources import files
