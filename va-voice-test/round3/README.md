@@ -1,8 +1,9 @@
 # Round 3 voice tuning (test only; the live reel voice is untouched)
 - `config.json` = script, voice, rate/pitch, `say` pronunciation patches, audio filter. Patch it; never start over.
-- Build the next clip: `~/vagent-render/venv311/bin/python va-voice-test/round3/build.py v2` → `v2.mp3` + `v2.json` (config used, segment + word timings).
+- Build the next clip: `~/vagent-render/venv311/bin/python va-voice-test/round3/build.py v2` → `v2.mp3` + `v2.json` (config used, spoken text, segment + word timings; `max_pause` caps breaks; every `[round3 vN]` send also transcript-checks vN against v1 (`check.py`)).
 - Send to Telegram: commit and push with `[round3 v2]` in the message. `[round3 pick]` re-compares voices (`score.py`).
 - Baseline pick (large-v3-turbo transcript match / longest pause): Andrew multilingual 76% / 0.56 s; Rami 57% / 1.11 s; Layla 58% / 1.03 s; Brian, Emma, Remy, Vivienne, Ava 53–59%.
 
 ## Notes per round
 - v1: baseline, no pronunciation patches. Waiting for listening notes.
+- v2: notes on v1 = bad language switches, bad Arabic. Voice → ar-LB-RamiNeural, rate +6%; `say` rewrites each line in vocalised Lebanese with English terms in Arabic letters (no Latin, no detached الـ/بـ, no commas at switches); breaks capped at 0.3 s. Waiting for listening notes.

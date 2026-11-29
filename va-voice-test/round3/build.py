@@ -3,8 +3,12 @@ Next round: patch config.json (never start over), build the next number, commit 
 import asyncio, json, subprocess, sys
 from pathlib import Path
 import edge_tts
+import numpy as np
 
 HERE = Path(__file__).parent
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(HERE.resolve().parents[1] / "tools/marketing-render"))
+import voice_ar  # read-only reuse of squeeze()
 cfg = json.loads((HERE / "config.json").read_text())
 name = sys.argv[1]
 out = HERE / f"{name}.mp3"
@@ -35,7 +39,13 @@ async def synth(text):
 
 said = [spoken(l) for l in cfg["lines"]]
 mp3, words = asyncio.run(synth(cfg["join"].join(said)))  # one request: no stitched pauses between lines
-subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "-", "-af", cfg["audio_filter"], "-ar", "48000", "-b:a", "160k", str(out)], input=mp3, check=True)
+pcm = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "-", "-f", "f32le", "-ac", "1", "-ar", "24000", "-"], input=mp3, capture_output=True, check=True).stdout
+if cfg.get("max_pause"):  # shorten long breaks and move the word timings with them
+    voice_ar.PAUSE = cfg["max_pause"]
+    audio, words = voice_ar.squeeze(np.frombuffer(pcm, np.float32), words)
+    words = [{**w, "start": round(float(w["start"]), 3), "end": round(float(w["end"]), 3)} for w in words]
+    pcm = audio.tobytes()
+subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "f32le", "-ac", "1", "-ar", "24000", "-i", "-", "-af", cfg["audio_filter"], "-ar", "48000", "-b:a", "160k", str(out)], input=pcm, check=True)
 segments, at = [], 0  # per script line: match the words, in order, to the line that contains them
 for line in said:
     got, pos = [], 0
