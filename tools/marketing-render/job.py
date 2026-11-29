@@ -68,4 +68,5 @@ def main():
             hq({"action": "fail", "why": f"{type(e).__name__}: {e}", **ref})
     sys.exit(1 if failed else 0)
 
-main()
+if __name__ == "__main__":
+    main()

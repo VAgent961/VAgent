@@ -275,13 +275,14 @@ export async function mediaSig(env, id, exp) {
 
 // ── GitHub Actions identity (OIDC): no stored secret; only our workflow on main is accepted ──
 const REPO = 'VAgent961/VAgent';
-export async function isRenderer(request) {
+// `workflow`: which of this repo's workflows (on main) is calling.
+export async function isRenderer(request, workflow = 'marketing-render') {
   try {
     const [h, p, s] = (request.headers.get('Authorization') || '').replace(/^Bearer /, '').split('.');
     const dec = (x) => Uint8Array.from(atob(x.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
     const head = JSON.parse(new TextDecoder().decode(dec(h))), c = JSON.parse(new TextDecoder().decode(dec(p))), now = Date.now() / 1000;
     if (head.alg !== 'RS256' || c.iss !== 'https://token.actions.githubusercontent.com' || c.aud !== 'vagent-marketing' || c.exp < now || c.nbf > now + 60
-      || c.repository !== REPO || c.ref !== 'refs/heads/main' || c.job_workflow_ref !== `${REPO}/.github/workflows/marketing-render.yml@refs/heads/main`) return false;
+      || c.repository !== REPO || c.ref !== 'refs/heads/main' || c.job_workflow_ref !== `${REPO}/.github/workflows/${workflow}.yml@refs/heads/main`) return false;
     const { keys } = await (await fetch('https://token.actions.githubusercontent.com/.well-known/jwks')).json();
     const jwk = keys.find((k) => k.kid === head.kid); if (!jwk) return false;
     const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);

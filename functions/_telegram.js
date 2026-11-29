@@ -78,3 +78,15 @@ export async function confirmPublished(env, row) {
     await log(env, row.id, why ? 'telegram_failed' : 'telegram_published', why);
   } catch { /* ignore */ }
 }
+// A voice test clip, sent to the owner's chat so it can be heard on the phone. Returns an error text, or ''.
+export async function sendAudition(env, bytes, note) {
+  const token = env.TELEGRAM_BOT_TOKEN, chat = env.TELEGRAM_CHAT_ID;
+  if (!token || !chat) return 'Telegram is not configured';
+  const form = new FormData();
+  form.set('chat_id', chat); form.set('title', 'VAgent voice test'); form.set('caption', `${note}\n\nReels to review: ${SITE}/marketing`.slice(0, 1024));
+  form.set('audio', new Blob([bytes], { type: 'audio/mpeg' }), 'silma-test.mp3');
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token}/sendAudio`, { method: 'POST', body: form, signal: AbortSignal.timeout(20000) });
+    return r.ok ? '' : `Telegram answered ${r.status}`;
+  } catch (e) { return `Telegram unreachable (${e.name})`; }
+}

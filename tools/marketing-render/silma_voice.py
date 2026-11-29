@@ -35,6 +35,8 @@ def bench(post, out):
         total += took; seconds += len(a) / sr; scores.append(score); parts += [a, np.zeros(int(sr * .3), np.float32)]
         print(f"::notice title=SILMA line {n + 1}::{len(a) / sr:.1f}s audio in {took:.1f}s; heard {score:.0%}; longest pause {gap:.2f}s", flush=True)
     sf.write(out / "silma_full.wav", np.concatenate(parts), sr)
+    (out / "note.txt").write_text(f"SILMA TTS test (script of {post['id']}; audio only, not a reel). {seconds:.1f}s of speech generated in {total:.0f}s on the free cloud runner. "
+                                  f"Transcriber match {np.mean(scores):.0%} (worst line {min(scores):.0%}). Voice: SILMA's commercial reference.")
     print(f"::notice title=SILMA total::{seconds:.1f}s audio in {total:.0f}s ({total / seconds:.1f}x realtime); mean heard {np.mean(scores):.0%}, worst {min(scores):.0%}", flush=True)
 
 def _mono(path):

@@ -4,8 +4,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [".github/workflows/silma-test.yml", "tools/marketing-render/silma_voice.py"]
-permissions: { contents: read }
+    paths: [".github/workflows/silma-test.yml", "tools/marketing-render/silma_voice.py", "tools/marketing-render/silma_send.py"]
+permissions: { contents: read, id-token: write }
 jobs:
   bench:
     runs-on: ubuntu-24.04
@@ -21,6 +21,10 @@ jobs:
           curl -fsSL -o /tmp/ref.wav https://raw.githubusercontent.com/SILMA-AI/silma-tts/main/src/silma_tts/infer/ref_audio_samples/silma-ref-voice-commercial.wav
       - working-directory: tools/marketing-render
         run: SILMA_REF=/tmp/ref.wav python3 silma_voice.py bench posts/claude-gym-01.json /tmp/silma || { echo "::error title=SILMA::bench failed"; exit 1; }
+      - name: Send to Telegram (commit message with [send])
+        if: contains(github.event.head_commit.message, '[send]')
+        working-directory: tools/marketing-render
+        run: python3 silma_send.py /tmp/silma "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: silma-clips, path: /tmp/silma, retention-days: 7, if-no-files-found: ignore }

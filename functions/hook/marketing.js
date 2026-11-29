@@ -1,3 +1,4 @@
+import { sendAudition } from '../_telegram.js';
 import { json, bad, body } from '../_lib.js';
 import * as mk from '../_marketing.js';
 import { tick } from '../_publish.js';
@@ -28,6 +29,13 @@ export async function onRequestPost({ request, env }) {
       const used = await history(env);
       return json({ duplicate: mk.repeats(b.post, used) || await sameTopic(env, b.post, used) });
     } catch (e) { return bad(e.message, 502); }
+  }
+  if (url.searchParams.get('action') === 'audition') { // the voice test workflow only: one clip to the owner's Telegram
+    if (!(await mk.isRenderer(request, 'silma-test'))) return bad('Not allowed', 401);
+    const bytes = await request.arrayBuffer();
+    if (!bytes.byteLength || bytes.byteLength > 5e6) return bad('Bad clip');
+    const why = await sendAudition(env, bytes, String(url.searchParams.get('note') || '').slice(0, 800));
+    return why ? bad(why, 502) : json({ ok: true });
   }
   if (!(await mk.isRenderer(request))) return bad('Not allowed', 401);
   await mk.schema(env);
