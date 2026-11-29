@@ -1,0 +1,94 @@
+{
+ "id": "claude-garage-01",
+ "lang": "ar-LB",
+ "topic": {
+  "key": "mechanic-promised-car-waiting-part",
+  "summary": "A mechanic forgets a promised pickup while a spare part is missing; Claude flags it, orders the workshop day and drafts an honest update to approve."
+ },
+ "keyword": "كراج",
+ "info": {
+  "title": "وعد منسي بالكراج",
+  "summary": "مساعد بيلقط السيارة الناطرة قطعة، بيرتّب أولوية اليوم، وبيحضّر رسالة صريحة للزبون."
+ },
+ "direction": {
+  "world": "garage-bay",
+  "concept": "A small repair garage near closing time; Claude surfaces the car still waiting for its part"
+ },
+ "scenes": [
+  {
+   "say": "الزبون على الباب، وسيارتو بعدها مفكّكة!",
+   "title": "وعد منسي!",
+   "shot": "hook",
+   "mood": "think",
+   "items": [
+    "وعد منسي",
+    "قطعة ناقصة"
+   ]
+  },
+  {
+   "say": "وعدتو الساعة أربعة، ونسيت، ورح يفلّ من عندك معصّب هلق.",
+   "title": "شو بتقلّو؟",
+   "shot": "phone",
+   "mood": "think",
+   "chat": [
+    "you",
+    "وعدتو اليوم؟ راحت عن بالي!"
+   ]
+  },
+  {
+   "say": "هون Claude بيقرا لايحة الشغل، وبيلقط إنو القطعة بعدها ما وصلت.",
+   "title": "لقط المشكلة",
+   "shot": "phone",
+   "mood": "talk",
+   "chat": [
+    "agent",
+    "انتبه: قطعة سيارة كريم ناقصة"
+   ]
+  },
+  {
+   "say": "أول شي، بيجمّع السيارات يلي وعدت فيها اليوم، كل وحدة بساعتها.",
+   "title": "وعود اليوم",
+   "shot": "list",
+   "mood": "talk",
+   "items": [
+    "السيارات",
+    "ساعتها"
+   ]
+  },
+  {
+   "say": "تاني شي، بيرتّب الأولوية: الجاهزة، بعدين الناطرة قطعة.",
+   "title": "مين قبل مين",
+   "shot": "flow",
+   "mood": "talk",
+   "items": [
+    "الأولوية",
+    "الجاهزة",
+    "ناطرة قطعة"
+   ]
+  },
+  {
+   "say": "تالت شي، بيحضّر مَسِج صريح لكريم، وإنت بتكبس موافق.",
+   "title": "بعد موافقتك",
+   "shot": "approve",
+   "mood": "talk",
+   "items": [
+    "مرحبا كريم، ناطرين القطعة. منحكيك أول ما توصل."
+   ]
+  },
+  {
+   "say": "اكتب كراج بالتعليقات، لنفرجيك كيف ما بقى يضيع وعد.",
+   "title": "اكتب كراج",
+   "shot": "cta",
+   "mood": "talk",
+   "end": true
+  }
+ ],
+ "caption": "زبونك على الباب وسيارتو بعدها مفكّكة؟ شوف كيف Claude بيلقط القطعة الناقصة، بيرتّب شغل اليوم، وبيحضّر الرسالة، وإنت بتوافق قبل ما تنبعت.\n\nاكتب كراج بالتعليقات",
+ "hashtags": [
+  "#VAgent",
+  "#Claude",
+  "#لبنان",
+  "#كراج",
+  "#Lebanon"
+ ]
+}

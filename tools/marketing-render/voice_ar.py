@@ -1,11 +1,11 @@
-"""Lebanese Arabic reel voice, locked to ar-SY-AmanyNeural (picked by the owner): Microsoft's neural voices through edge-tts (no key, no charge), with real word timings.
+"""Lebanese Arabic reel voice, locked to ar-LB-RamiNeural: Microsoft's neural voices through edge-tts (no key, no charge), with real word timings.
 Arabic is only ever read by an Arabic neural voice: if none answers, the render fails (Kokoro does not speak Arabic)."""
 import asyncio, re, subprocess, time
 import numpy as np
 
 RATE = 24000  # what the voices are made at; the master resamples once, to 48 kHz
-VOICES = ("ar-SY-AmanyNeural",)  # locked: no other speaker, the render fails instead
-SPEED, PITCH = "+5%", "+2Hz"  # the approved take, 05_edge_SY_Amany
+VOICES = ("ar-LB-RamiNeural",)  # locked: no other speaker, the render fails instead
+SPEED, PITCH = "+6%", "+0Hz"  # slightly brisk, natural pitch
 TRIES = 4
 GOOD, FLOOR = 0.85, 0.70  # transcribed share of a line: accept at once / the least that may be used
 # Tech words kept in Latin letters on screen, spelled the way Beirut says them for the voice.

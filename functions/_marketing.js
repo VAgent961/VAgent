@@ -20,8 +20,13 @@ const UPGRADE = [
   "DELETE FROM marketing_media WHERE post_id IN (SELECT id FROM marketing_posts WHERE status = 'published')",
   "DELETE FROM marketing_settings WHERE left(k, 3) = 'tt_'", // its saved keys, tokens and options
 ];
-let ready;
-export const schema = (env) => (ready ||= (async () => { for (const q of UPGRADE) await sql(env, q); })().catch((e) => { ready = null; throw e; }));
+// Remember only that it finished: a cached promise belongs to one request, and if that request is cancelled it never settles for the next ones.
+let upgraded = false;
+export async function schema(env) {
+  if (upgraded) return;
+  for (const q of UPGRADE) await sql(env, q); // every statement is safe to repeat
+  upgraded = true;
+}
 // A publish that succeeded stays recorded, so a post is never sent twice.
 export const KEEP = `pub = COALESCE((SELECT jsonb_object_agg(key, value) FROM jsonb_each(pub) WHERE value->>'state' = 'published'), '{}'::jsonb)`;
 export const BANNED = /whats\s?app|wa\.me|\bfree(ly)?\b|\bcosts?\b|\bpric(e|es|ed|ing)\b|[$€£]|\bpaid\b|\bcheap|\bdiscount|\bsubscri|\bfees?\b|\bafford|واتس|مجان|ببلاش|سعر|أسعار|اسعار|كلفة|تكلفة|خصم|اشتراك|دولار/i;
@@ -183,6 +188,13 @@ export async function retry(env, id, version, who) {
   const r = await sql(env, `UPDATE marketing_posts SET ${RESET}, auto_day = NULL WHERE id = $1 AND version = $2 AND status = 'failed' AND ${OPEN} RETURNING id`, [id, version]);
   if (!r.length) return 'This post cannot be rendered again. Reload first.';
   await dropMedia(env, id); await log(env, id, 'retry', who); return '';
+}
+// Drafts the repo retires (tools/marketing-render/retire.json): only unapproved ones are declined.
+export async function retire(env, ids) {
+  for (const id of (Array.isArray(ids) ? ids.slice(0, 50) : []).map(String)) {
+    const r = await sql(env, "UPDATE marketing_posts SET status = 'declined', video_sha = NULL, updated_at = now() WHERE id = $1 AND status IN ('rendering', 'review', 'failed') RETURNING id", [id]);
+    if (r.length) { await dropMedia(env, id); await log(env, id, 'retired', 'repo'); }
+  }
 }
 export async function seed(env, posts) {
   // one lookup for all known ids: a request has a limited number of database calls and drafts keep piling up
