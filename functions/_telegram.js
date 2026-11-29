@@ -78,6 +78,8 @@ export async function confirmPublished(env, row) {
     await log(env, row.id, why ? 'telegram_failed' : 'telegram_published', why);
   } catch { /* ignore */ }
 }
+// The bot's public @name, to tell the owner which chat to open ('' if it cannot be read).
+export const botName = (env) => fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getMe`, { signal: AbortSignal.timeout(5000) }).then((r) => r.json()).then((j) => j.result?.username || '').catch(() => '');
 // A voice test clip, sent to the owner's chat so it can be heard on the phone. Returns an error text, or ''.
 export async function sendAudition(env, bytes, note) {
   const token = env.TELEGRAM_BOT_TOKEN, chat = env.TELEGRAM_CHAT_ID;

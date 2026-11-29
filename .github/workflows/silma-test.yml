@@ -5,9 +5,10 @@ on:
   push:
     branches: [main]
     paths: [".github/workflows/silma-test.yml", "tools/marketing-render/silma_voice.py", "tools/marketing-render/silma_send.py"]
-permissions: { contents: read, id-token: write }
+permissions: { contents: read, id-token: write, actions: read }
 jobs:
   bench:
+    if: "!contains(github.event.head_commit.message, '[resend')"
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -28,3 +29,15 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: silma-clips, path: /tmp/silma, retention-days: 7, if-no-files-found: ignore }
+  resend:  # commit message "[resend <run id>]": send that run's saved clips again, without generating
+    if: contains(github.event.head_commit.message, '[resend')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}", MSG: "${{ github.event.head_commit.message }}" }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          RUN=$(printf '%s' "$MSG" | grep -oE '\[resend [0-9]+\]' | head -1 | grep -oE '[0-9]+')
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" -n silma-clips -D /tmp/silma
+          cd tools/marketing-render && python3 silma_send.py /tmp/silma "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN"
