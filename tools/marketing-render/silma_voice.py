@@ -45,4 +45,10 @@ def _mono(path):
 if __name__ == "__main__":
     if sys.argv[1:2] != ["bench"]:
         sys.exit(__doc__)
-    bench(json.loads(Path(sys.argv[2]).read_text()), Path(sys.argv[3]))
+    try:
+        bench(json.loads(Path(sys.argv[2]).read_text()), Path(sys.argv[3]))
+    except Exception as e:  # readable on the run page without opening the log
+        import traceback
+        where = " < ".join(f"{Path(f.filename).name}:{f.lineno}" for f in reversed(traceback.extract_tb(e.__traceback__)[-5:]))
+        print(f"::error title=SILMA::{type(e).__name__}: {str(e)[:500]} [{where}]".replace("\n", " "), flush=True)
+        raise
