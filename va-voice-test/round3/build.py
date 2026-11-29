@@ -17,7 +17,7 @@ def spoken(line):
     return line
 
 async def synth(text):
-    for attempt in range(5):
+    for attempt in range(15):
         audio, words = bytearray(), []
         async def read():
             c = edge_tts.Communicate(text, cfg["voice"], rate=cfg["rate"], pitch=cfg["pitch"], boundary="WordBoundary")
@@ -30,11 +30,18 @@ async def synth(text):
             if audio and words: return bytes(audio), words
         except Exception as e:
             print("retry:", type(e).__name__, flush=True)
-        await asyncio.sleep(2 * (attempt + 1))
+        await asyncio.sleep(min(2 * (attempt + 1), 8))
     sys.exit("no audio from the voice")
 
 said = [spoken(l) for l in cfg["lines"]]
 mp3, words = asyncio.run(synth(cfg["join"].join(said)))  # one request: no stitched pauses between lines
 subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "-", "-af", cfg["audio_filter"], "-ar", "48000", "-b:a", "160k", str(out)], input=mp3, check=True)
-(HERE / f"{name}.json").write_text(json.dumps({"config": cfg, "spoken": said, "words": words}, ensure_ascii=False, indent=1))
+segments, at = [], 0  # per script line: match the words, in order, to the line that contains them
+for line in said:
+    got, pos = [], 0
+    while at < len(words) and (i := line.find(words[at]["word"], pos)) >= 0:
+        got.append(words[at]); pos = i + len(words[at]["word"]); at += 1
+    segments.append({"line": line, "start": got[0]["start"] if got else None, "end": got[-1]["end"] if got else None})
+if at != len(words): print("warning: segment timings incomplete")
+(HERE / f"{name}.json").write_text(json.dumps({"config": cfg, "segments": segments, "words": words}, ensure_ascii=False, indent=1))
 print(out.name, f"{words[-1]['end']:.1f}s", len(words), "words")
