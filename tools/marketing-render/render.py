@@ -168,7 +168,7 @@ def render_video(post, out, tmp):
             loaded.append(Kokoro(str(MODELS / "kokoro-v1.0.onnx"), str(MODELS / "voices-v1.0.bin")))
         return loaded[0]
     parts, scenes, t, rate, heard = [], [], 0.0, 24000, []
-    voice_name, spoken = voice_ar.speak([s["say"] for s in post["scenes"]], lambda text, a: audio_qa.compare(text, audio_qa.hear(a, voice_ar.RATE))[0]) if lang == "ar-LB" else ("af_heart", [])
+    voice_name, spoken = voice_ar.speak([s["say"] for s in post["scenes"]], lambda text, a: audio_qa.compare(text, audio_qa.hear(a, voice_ar.RATE))[0], only=post.get("voice")) if lang == "ar-LB" else ("af_heart", [])
     for n, sc in enumerate(post["scenes"]):
         if spoken:
             audio, marks = spoken[n]

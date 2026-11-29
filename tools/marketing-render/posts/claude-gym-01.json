@@ -1,0 +1,95 @@
+{
+ "id": "claude-gym-01",
+ "lang": "ar-LB",
+ "voice": "ar-LB-LaylaNeural",
+ "topic": {
+  "key": "gym-trial-visitor-never-followed-up",
+  "summary": "A gym owner forgets to follow up with a trial visitor; Claude surfaces the name, suggests a time and drafts a friendly note to approve."
+ },
+ "keyword": "نادي",
+ "info": {
+  "title": "زائر التجربة المنسي",
+  "summary": "مساعد بيذكّرك بالزائر، بيقترح موعد، وبيحضّر رسالة لطيفة لتوافق عليها."
+ },
+ "direction": {
+  "world": "gym-floor",
+  "concept": "A busy gym floor in the evening; Claude lifts one forgotten trial visitor out of the noise"
+ },
+ "scenes": [
+  {
+   "say": "شب جرّب النادي مبارح، وما حدا حكي معو!",
+   "title": "وين راح؟",
+   "shot": "hook",
+   "mood": "think",
+   "items": [
+    "تجربة أولى",
+    "ولا متابعة"
+   ]
+  },
+  {
+   "say": "إنت ملبّك بالصالة، وهوّي عم يفكّر يروح لمحل تاني.",
+   "title": "عم يبرد",
+   "shot": "phone",
+   "mood": "think",
+   "chat": [
+    "you",
+    "نسيت إحكيه... شو بعمل؟"
+   ]
+  },
+  {
+   "say": "طيّب، هون Claude بيلاقي اسمو، وبيذكّرك قبل ما يبرد.",
+   "title": "لقي اسمو",
+   "shot": "phone",
+   "mood": "talk",
+   "chat": [
+    "agent",
+    "انتبه: جاد جرّب مبارح"
+   ]
+  },
+  {
+   "say": "أول شي، بيشوف شو سأل: الوقت، والتمرين يلي بيحبّو.",
+   "title": "شو بيهمّو",
+   "shot": "list",
+   "mood": "talk",
+   "items": [
+    "الوقت",
+    "التمرين"
+   ]
+  },
+  {
+   "say": "تاني شي، بيقترح موعد مناسب: بكرا، بعد الشغل.",
+   "title": "موعد جديد",
+   "shot": "flow",
+   "mood": "talk",
+   "items": [
+    "موعد مناسب",
+    "بكرا",
+    "بعد الشغل"
+   ]
+  },
+  {
+   "say": "تالت شي، بيكتبلو رسالة لطيفة، وإنت بتقرّر إذا بتنبعت.",
+   "title": "القرار عندك",
+   "shot": "approve",
+   "mood": "talk",
+   "items": [
+    "مرحبا جاد، كيف كان التمرين؟ بتجي بكرا المسا؟"
+   ]
+  },
+  {
+   "say": "اكتب نادي بالتعليقات، وخلّينا نفرجيك كيف.",
+   "title": "اكتب نادي",
+   "shot": "cta",
+   "mood": "talk",
+   "end": true
+  }
+ ],
+ "caption": "جرّب النادي مرة وما رجع حدا سأل عنو؟ مساعد بيذكّرك باسمو وبيجهّز كلمتين حلوين، وإنت بتختار.\n\nاكتب نادي بالتعليقات",
+ "hashtags": [
+  "#VAgent",
+  "#Claude",
+  "#لبنان",
+  "#رياضة",
+  "#Lebanon"
+ ]
+}

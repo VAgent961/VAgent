@@ -94,11 +94,11 @@ def line(text, voice, judge, prosody=(5, 0)):
         print(f"retake: {voice} heard {score:.0%} of: {text}", flush=True)
     return best
 
-def speak(lines, judge=None, skip=()):
+def speak(lines, judge=None, skip=(), only=None):
     """One voice for the whole video: every line is made by the same speaker, or the next one is tried.
     `judge(text, audio)` returns the share of the line a transcriber hears; a line under FLOOR rejects the voice."""
     why = []
-    for voice in VOICES:
+    for voice in ((only,) if only else VOICES):  # `only`: a draft that auditions another voice
         if voice in skip:
             continue
         try:

@@ -46,6 +46,7 @@ export function lint(p) {
   const key = p.keyword;
   if (p.lang !== undefined && !['en', AR].includes(p.lang)) return 'Unknown language';
   if (p.topic !== undefined && !(p.topic && /^[a-z0-9][a-z0-9-]{2,59}$/.test(p.topic.key || '') && str(p.topic.summary, 300) && /^[\x20-\x7e’“”–—]+$/.test(p.topic.summary))) return 'The topic needs an English slug and an English summary';
+  if (p.voice !== undefined && !(p.lang === AR && /^ar-(LB-(Layla|Rami)|JO-Taim)Neural$/.test(p.voice))) return 'Unknown test voice';
   if (p.lang === AR && !p.topic) return 'A Lebanese Arabic post needs its English topic';
   const word = '(?:[\\p{Lu}\\p{N}]|(?=\\p{L})\\p{Script=Arabic}|[\\u064B-\\u0652])+';
   if (typeof key !== 'string' || key.length > 24 || !new RegExp(`^${word}( ${word})?$`, 'u').test(key)) return 'Add a comment keyword of 1 or 2 words, in capitals';
@@ -57,7 +58,7 @@ export function lint(p) {
   const hit = JSON.stringify({ s: p.scenes, c: p.caption, h: p.hashtags, k: p.keyword, i: p.info, d: p.direction }).match(BANNED);
   return hit ? `Content rule: "${hit[0]}" is not allowed in a post` : '';
 }
-const clean = (p) => ({ id: p.id, ...(p.lang && { lang: p.lang }), ...(p.topic && { topic: { key: p.topic.key, summary: p.topic.summary } }), keyword: p.keyword, info: p.info && { title: p.info.title, summary: p.info.summary }, direction: p.direction && { world: p.direction.world, concept: p.direction.concept }, scenes: p.scenes.map((s) => ({ say: s.say, title: s.title, mood: s.mood === 'think' ? 'think' : 'talk', ...(s.chat ? { chat: [s.chat[0], s.chat[1]] } : {}), ...(s.end ? { end: true } : {}), ...(s.shot ? { shot: s.shot } : {}), ...(s.items?.length ? { items: [...s.items] } : {}) })), caption: p.caption, hashtags: p.hashtags });
+const clean = (p) => ({ id: p.id, ...(p.lang && { lang: p.lang }), ...(p.voice && { voice: p.voice }), ...(p.topic && { topic: { key: p.topic.key, summary: p.topic.summary } }), keyword: p.keyword, info: p.info && { title: p.info.title, summary: p.info.summary }, direction: p.direction && { world: p.direction.world, concept: p.direction.concept }, scenes: p.scenes.map((s) => ({ say: s.say, title: s.title, mood: s.mood === 'think' ? 'think' : 'talk', ...(s.chat ? { chat: [s.chat[0], s.chat[1]] } : {}), ...(s.end ? { end: true } : {}), ...(s.shot ? { shot: s.shot } : {}), ...(s.items?.length ? { items: [...s.items] } : {}) })), caption: p.caption, hashtags: p.hashtags });
 
 export async function digest(row) {
   const raw = new TextEncoder().encode(JSON.stringify([row.id, row.version, row.post, row.video_sha, ...(row.targets ? [row.targets] : [])]));
