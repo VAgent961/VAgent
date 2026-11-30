@@ -20,11 +20,11 @@ def spoken(line):
         line = line.replace(a, b)
     return line
 
-async def synth(text, rate, pitch):
+async def synth(text):
     for attempt in range(15):
         audio, words = bytearray(), []
         async def read():
-            c = edge_tts.Communicate(text, cfg["voice"], rate=rate, pitch=pitch, boundary="WordBoundary")
+            c = edge_tts.Communicate(text, cfg["voice"], rate=cfg["rate"], pitch=cfg["pitch"], boundary="WordBoundary")
             async for x in c.stream():
                 if x["type"] == "audio": audio.extend(x["data"])
                 elif x["type"] == "WordBoundary":
@@ -39,30 +39,11 @@ async def synth(text, rate, pitch):
 
 SR = 24000
 
-def render(text, prosody):
+def render(text):
     """One TTS request -> (samples, word timings)."""
-    mp3, words = asyncio.run(synth(text, prosody.get("rate", cfg["rate"]), prosody.get("pitch", cfg["pitch"])))
+    mp3, words = asyncio.run(synth(text))
     pcm = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "-", "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], input=mp3, capture_output=True, check=True).stdout
-    audio = np.frombuffer(pcm, np.float32)
-    if cfg.get("max_pause"):  # shorten long breaks and move the word timings with them
-        voice_ar.PAUSE = cfg["max_pause"]
-        audio, words = voice_ar.squeeze(audio, words)
-    return audio.copy(), [{**w, "start": round(float(w["start"]), 3), "end": round(float(w["end"]), 3)} for w in words]
-
-def breathe(audio, words):
-    """cfg["gaps"] {word: seconds}: a tiny silence after that word, cut at the quietest point before the next one."""
-    for k in range(len(words) - 1):
-        sec = cfg.get("gaps", {}).get(words[k]["word"])
-        if not sec: continue
-        lo, hi = int((words[k]["end"] - 0.04) * SR), int((words[k + 1]["start"] + 0.04) * SR)
-        step, fade = SR // 200, SR // 125
-        cut = min(range(lo, max(hi - step, lo + 1), step // 2), key=lambda a: float(np.square(audio[a:a + step]).mean())) + step // 2
-        left, right = audio[:cut].copy(), audio[cut:].copy()
-        left[-fade:] *= np.linspace(1, 0, fade); right[:fade] *= np.linspace(0, 1, fade)
-        audio = np.concatenate([left, np.zeros(int(sec * SR), np.float32), right])
-        for n, w in enumerate(words[k + 1:], k + 1):
-            words[n] = {**w, "start": round(w["start"] + sec, 3), "end": round(w["end"] + sec, 3)}
-    return audio, words
+    return np.frombuffer(pcm, np.float32).copy(), words
 
 def trim(audio, head=0.05):
     """Cut leading/trailing silence, keeping `head` / cfg["tail"] seconds. Returns (audio, seconds cut at the start)."""
@@ -73,18 +54,24 @@ def trim(audio, head=0.05):
     return out, a / SR
 
 said = [spoken(l) for l in cfg["lines"]]
-# one request per line so each gets its own rate/pitch; silence is trimmed and the line gap is set here
-parts, words, segments, t = [], [], [], 0.0
-for n, line in enumerate(said):
-    audio, got = breathe(*render(line, cfg["prosody"][n]))
-    audio, cut = trim(audio)
-    got = [{**w, "start": round(max(w["start"] - cut, 0) + t, 3), "end": round(w["end"] - cut + t, 3)} for w in got]
-    words += got
-    segments.append({"line": line, "start": got[0]["start"], "end": got[-1]["end"]})
-    if n < len(said) - 1:
-        audio = np.concatenate([audio, np.zeros(max(int((cfg["line_gap"] - cfg["tail"] - 0.05) * SR), 0), np.float32)])
-    parts.append(audio); t += len(audio) / SR
-pcm = np.concatenate(parts).tobytes()
-subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "f32le", "-ac", "1", "-ar", "24000", "-i", "-", "-af", cfg["audio_filter"], "-ar", "48000", "-b:a", "160k", str(out)], input=pcm, check=True)
+# one take: a single request, nothing spliced inside speech, so intonation and word links stay as the voice made them
+audio, words = render(cfg["join"].join(said))
+voice_ar.PAUSE = cfg["max_pause"]  # only shortens the long full-silence breaks between sentences
+audio, words = voice_ar.squeeze(audio, words)
+audio, cut = trim(audio)
+words = [{**w, "start": round(max(w["start"] - cut, 0), 3), "end": round(w["end"] - cut, 3)} for w in words]
+segments, at = [], 0  # per script line: match the words, in order, to the line that contains them
+for line in said:
+    got, pos = [], 0
+    while at < len(words) and (i := line.find(words[at]["word"], pos)) >= 0:
+        got.append(words[at]); pos = i + len(words[at]["word"]); at += 1
+    segments.append({"line": line, "start": got[0]["start"] if got else None, "end": got[-1]["end"] if got else None})
+if at != len(words): print("warning: segment timings incomplete")
+pcm = audio.tobytes()
+# one constant gain to the target loudness (dynamic loudnorm pumps the voice and sounds processed)
+log = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-f", "f32le", "-ac", "1", "-ar", str(SR), "-i", "-", "-af", "ebur128", "-f", "null", "-"], input=pcm, capture_output=True, check=True).stderr.decode()
+gain = cfg["loudness"] - float(log.rsplit("I:", 1)[1].split()[0])
+af = f"volume={gain:.2f}dB,{cfg['audio_filter']}"
+subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "f32le", "-ac", "1", "-ar", "24000", "-i", "-", "-af", af, "-ar", "48000", "-b:a", "160k", str(out)], input=pcm, check=True)
 (HERE / f"{name}.json").write_text(json.dumps({"config": cfg, "segments": segments, "words": words}, ensure_ascii=False, indent=1))
 print(out.name, f"{words[-1]['end']:.1f}s", len(words), "words")
