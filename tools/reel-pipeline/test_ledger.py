@@ -18,6 +18,8 @@ L.settle(e, 21, path=path)
 assert L.status(__import__("json").loads(path.read_text()), day)["spent"] == 0.7
 assert not blocked("b", 0.8, path, day + timedelta(days=1))
 assert blocked("c", 0.8, path, day + timedelta(days=2)), "two reels a week"
+L.reserve("a", 0.5, path, day + timedelta(days=3))
+assert blocked("a", 0.5, path, day + timedelta(days=4)), "one redo per reel per week"
 with L.book(path) as d: d["2026-12"].append({"id": "x", "reel": "a", "at": day.isoformat(), "credits": 33.0})
 assert blocked("d", 1.0, path, datetime(2026, 12, 31, 12, tzinfo=day.tzinfo)), "monthly cap keeps the reserve"
 assert not blocked("e", 1.0, path, datetime(2027, 1, 4, 12, tzinfo=day.tzinfo)), "new month"

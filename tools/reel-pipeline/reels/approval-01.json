@@ -1,8 +1,12 @@
 {"id": "approval-01", "topic": "approval publishing review", "title": "Approval-first publishing",
  "lines": [
-  {"text": "خايف الـ AI ينشر شي بلا ما تعرف؟", "kind": "hook"},
-  {"text": "عنّا بـ VAgent، الفيديو بينكتب وبينعمل automatic،", "say": "عنّا بـ ڤي إيجنت، الفيديو بينكتب وبينعمل أوتوماتيك،", "evidence": ["www/index.html", "Our Instagram videos are drafted and rendered automatically"]},
-  {"text": "بس ما بينزل قبل ما صاحب الشغل يعمل approve.", "evidence": ["www/index.html", "then wait for an owner"]},
-  {"text": "بدّك تعرف أكتر؟ اكتب demo بالكومنتات.", "kind": "cta"}],
- "caption": "AI بيحضّرلك المحتوى، بس القرار إلك ✅\nعنّا بـ VAgent الفيديو بينكتب وبينعمل automatic، وبيستنّى الـ approve قبل ما ينزل.\nاكتب demo بالكومنتات.\n\n#VAgent #لبنان #AI #automation #contentmarketing",
- "ui": {"steps": ["Draft", "Render", "Review", "Publish"], "button": "Approve ✓", "done": "جاهز للنشر"}}
+  {"text": "خايف ينزل شي عن شغلك بلا ما تعرف؟", "kind": "hook"},
+  {"text": "عنّا بـ ڤي إيجنت، الفيديو بينكتب وبينعمل لحالو،", "evidence": ["www/index.html", "Our Instagram videos are drafted and rendered automatically"]},
+  {"text": "بس ما بينزل قبل ما صاحب الشغل يوافق.", "evidence": ["www/index.html", "then wait for an owner"]},
+  {"text": "بدّك تعرف أكتر؟ اكتبلي ديمو بالتعليقات.", "kind": "cta"}],
+ "caption": "بدّك القرار يضلّ بإيدك؟ ✅\nعنّا بـ ڤي إيجنت الفيديو بينكتب وبينعمل لحالو، وبينطر الموافقة قبل ما ينزل.\nاكتبلي ديمو بالتعليقات.\n\n#VAgent #لبنان #ذكاء_اصطناعي #تسويق",
+ "ui": {"panels": [
+  {"title": "منشور جديد", "body": "مين وافق عليه؟"},
+  {"title": "عم يتحضّر", "body": "الكتابة والفيديو", "art": "progress"},
+  {"title": "ناطر الموافقة", "body": "ما بينزل بلاها", "button": "موافق", "pressed": "تمّت الموافقة ✓", "pressAt": 1.6},
+  {"title": "بدّك تعرف أكتر؟", "body": "بالتعليقات تحت", "button": "اكتبلي «ديمو»"}]}}

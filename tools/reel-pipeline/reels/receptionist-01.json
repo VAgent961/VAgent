@@ -1,8 +1,12 @@
 {"id": "receptionist-01", "topic": "voice receptionist order", "title": "Voice receptionist",
  "lines": [
-  {"text": "الزبون عم يسأل، وإنت مش فاضي تردّ؟", "kind": "hook"},
-  {"text": "الـ voice receptionist من VAgent بيردّ بالعربي أو بالإنكليزي،", "say": "الـ voice receptionist من ڤي إيجنت بيردّ بالعربي أو بالإنكليزي،", "evidence": ["www/index.html", "Answers in English or Arabic"]},
-  {"text": "بيفرجي المنتج من الكاتالوغ تبعك، وبياخد الـ order.", "evidence": ["www/index.html", "from a business catalog, shows the product and takes the order"]},
-  {"text": "بدّك تجرّب؟ اكتب demo بالكومنتات.", "kind": "cta"}],
- "caption": "زبونك عم يسأل وإنت مشغول؟ 🎙️\nالـ voice receptionist من VAgent بيردّ بالعربي أو بالإنكليزي، بيفرجي المنتج وبياخد الـ order.\nاكتب demo بالكومنتات.\n\n#VAgent #لبنان #AI #voiceagent #smallbusiness",
- "ui": {"user": "عندكن منّو هيدا؟", "bot": "إيه موجود. هيدا هوي 👇", "card": "منتج من الكاتالوغ", "done": "وصل الـ order ✓"}}
+  {"text": "زبونك عم يسأل، وإنت مش فاضي تردّ؟", "kind": "hook"},
+  {"text": "ڤي إيجنت بيعطيك مساعد صوتي بيردّ بالعربي أو بالإنكليزي،", "evidence": ["www/index.html", "Answers in English or Arabic"]},
+  {"text": "بيفرجيه البضاعة من لائحة محلّك، وبياخد الطلبية.", "evidence": ["www/index.html", "from a business catalog, shows the product and takes the order"]},
+  {"text": "بدّك تجرّب؟ اكتبلي ديمو بالتعليقات.", "kind": "cta"}],
+ "caption": "زبونك عم يسأل وإنت مشغول؟ 🎙️\nڤي إيجنت بيعطيك مساعد صوتي بيردّ بالعربي أو بالإنكليزي، بيفرجي البضاعة وبياخد الطلبية.\nاكتبلي ديمو بالتعليقات.\n\n#VAgent #لبنان #ذكاء_اصطناعي #محلات",
+ "ui": {"panels": [
+  {"title": "سؤال من زبون", "body": "«عندكن منّو هيدا؟»"},
+  {"title": "المساعد الصوتي", "body": "عربي أو إنكليزي", "art": "wave"},
+  {"title": "من لائحة المحل", "body": "وصلت الطلبية ✓", "art": "goods"},
+  {"title": "بدّك تجرّب؟", "body": "بالتعليقات تحت", "button": "اكتبلي «ديمو»"}]}}

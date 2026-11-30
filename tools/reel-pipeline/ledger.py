@@ -43,13 +43,16 @@ def status(data, when):
 def check(data, reel, cost, when):
     s = status(data, when)
     week = when.isocalendar()[:2]
-    reels = {e["reel"] for m in data.values() for e in m if datetime.fromisoformat(e["at"]).isocalendar()[:2] == week}
+    taken = [e["reel"] for m in data.values() for e in m if datetime.fromisoformat(e["at"]).isocalendar()[:2] == week]
+    reels = set(taken)
     if cost > CFG["per_run_max"]:
         raise Blocked(f"one run needs {cost} credits, limit is {CFG['per_run_max']}")
     if s["spent"] + cost > CFG["monthly_cap"]:
         raise Blocked(f"monthly cap: {s['spent']} + {cost} > {CFG['monthly_cap']} (the rest of {CFG['plan_per_month']} is the reserve)")
     if s["today"] + cost > s["daily_allowance"]:
         raise Blocked(f"daily pace: {s['today']} + {cost} > {s['daily_allowance']} credits for today")
+    if taken.count(reel) >= CFG["takes_per_reel_per_week"]:
+        raise Blocked(f"weekly pace: {reel} was already voiced {taken.count(reel)} times this week")
     if reel not in reels and len(reels) >= CFG["reels_per_week"]:
         raise Blocked(f"weekly pace: already {len(reels)} reels voiced this week")
 
