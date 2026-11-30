@@ -30,6 +30,10 @@ export async function schema(env) {
 // A publish that succeeded stays recorded, so a post is never sent twice.
 export const KEEP = `pub = COALESCE((SELECT jsonb_object_agg(key, value) FROM jsonb_each(pub) WHERE value->>'state' = 'published'), '{}'::jsonb)`;
 export const BANNED = /whats\s?app|wa\.me|\bfree(ly)?\b|\bcosts?\b|\bpric(e|es|ed|ing)\b|[$€£]|\bpaid\b|\bcheap|\bdiscount|\bsubscri|\bfees?\b|\bafford|واتس|مجان|ببلاش|سعر|أسعار|اسعار|كلفة|تكلفة|خصم|اشتراك|دولار/i;
+// Videos rendered on the Mac (tools/reel-pipeline/stage.mjs): the server never re-renders them and they may take any day's slot.
+// A 'local-preview-' one is only for judging the look and cannot be approved.
+const isLocal = (p) => /^local-/.test(p?.direction?.world || '');
+const isPreview = (p) => /^local-preview-/.test(p?.direction?.world || '');
 const str = (v, n) => typeof v === 'string' && v.trim().length > 0 && v.length <= n;
 
 // Returns an error text, or '' when the post is fine.
@@ -81,12 +85,13 @@ export async function approve(env, id, version, who) {
   if (!row || row.status !== 'review' || Number(row.version) !== Number(version)) return 'This post changed. Reload and review it again.';
   const err = lint(row.post); if (err) return err;
   if (row.pub?.instagram?.state === 'published') return 'Already published.';
-  // next free 19:00 Beirut on a day of this post's language, computed by Postgres so daylight saving is right
+  if (isPreview(row.post)) return 'This is a preview only and cannot be approved. The final voiced reel replaces it.';
+  // next free 19:00 Beirut on a day of this post's language (Mac-rendered: any day), computed by Postgres so daylight saving is right
   const done = await sql(env, `UPDATE marketing_posts SET status = 'scheduled', approved_hash = $3, approved_by = $4, targets = NULL, ${KEEP}, error = NULL, dry_run_at = NULL, updated_at = now(), slot = (
       SELECT s FROM (SELECT (d::date + time '19:00') AT TIME ZONE 'Asia/Beirut' AS s FROM generate_series((now() AT TIME ZONE 'Asia/Beirut')::date::timestamp, (now() AT TIME ZONE 'Asia/Beirut')::date::timestamp + interval '365 days', interval '1 day') d
-        WHERE ((d::date - date '${EPOCH}') % 2 = 0) = $5::boolean) c
+        WHERE $6::boolean OR ((d::date - date '${EPOCH}') % 2 = 0) = $5::boolean) c
       WHERE s > now() AND NOT EXISTS (SELECT 1 FROM marketing_posts p WHERE p.slot = s AND p.status IN ('scheduled', 'publishing', 'published')) ORDER BY s LIMIT 1)
-    WHERE id = $1 AND version = $2 AND status = 'review' RETURNING slot`, [id, row.version, await digest({ ...row, targets: null }), who, langOf(row.post) === AR]);
+    WHERE id = $1 AND version = $2 AND status = 'review' RETURNING slot`, [id, row.version, await digest({ ...row, targets: null }), who, langOf(row.post) === AR, isLocal(row.post)]);
   if (!done.length) return 'This post changed. Reload and review it again.';
   await log(env, id, 'approved', who); return '';
 }
@@ -102,7 +107,7 @@ export async function reschedule(env, id, version, at, who) {
   let r;
   try {
     r = await sql(env, `UPDATE marketing_posts SET slot = $3::timestamp AT TIME ZONE 'Asia/Beirut', dry_run_at = NULL, ${KEEP}, updated_at = now()
-      WHERE id = $1 AND version = $2 AND status = 'scheduled' AND $3::timestamp AT TIME ZONE 'Asia/Beirut' > now() AND (($3::timestamp::date - date '${EPOCH}') % 2 = 0) = $4::boolean RETURNING id`, [id, version, at, langOf(cur?.post) === AR]);
+      WHERE id = $1 AND version = $2 AND status = 'scheduled' AND $3::timestamp AT TIME ZONE 'Asia/Beirut' > now() AND ($5::boolean OR (($3::timestamp::date - date '${EPOCH}') % 2 = 0) = $4::boolean) RETURNING id`, [id, version, at, langOf(cur?.post) === AR, isLocal(cur?.post)]);
   } catch (e) {
     if (e.message.includes('marketing_slot')) return 'Another post already has that time.';
     if (/out of range/.test(e.message)) return 'That date does not exist.';
@@ -123,10 +128,11 @@ export async function edit(env, id, version, input, who) {
   const row = await one(env, id);
   if (!row || !['rendering', 'review', 'scheduled', 'failed'].includes(row.status) || Number(row.version) !== Number(version)) return 'This post changed. Reload first.';
   const next = { ...row.post, ...input, id, direction: row.post.direction || autoDirection({ ...row.post, id }) }; // the direction belongs to the repo
-  const err = lint(next) || await taken(env, next); if (err) return err;
+  const err = lint(next) || (isLocal(row.post) ? '' : await taken(env, next)); if (err) return err;
   const post = clean(next);
   const redo = !row.video_sha || row.status === 'failed' || JSON.stringify(post.scenes) !== JSON.stringify(clean(row.post).scenes);
   if (!redo && JSON.stringify(post) === JSON.stringify(clean(row.post))) return '';
+  if (redo && isLocal(row.post)) return 'This video was made on the Mac: only the caption and hashtags can be changed here.';
   const r = await sql(env, `UPDATE marketing_posts SET post = $3, version = version + 1, status = $4, slot = NULL, approved_hash = NULL, approved_by = NULL, dry_run_at = NULL, ig_container_id = NULL, publish_started_at = NULL, error = NULL, attempts = 0, auto_day = NULL, ${KEEP},
       video_sha = CASE WHEN $5 THEN NULL ELSE video_sha END, updated_at = now() WHERE id = $1 AND version = $2 AND status = $6 RETURNING version`,
   [id, row.version, JSON.stringify(post), redo ? 'rendering' : 'review', redo, row.status]);
@@ -216,7 +222,7 @@ export async function relook(env, look, drafts = []) {
   if (!/^[a-z0-9-]{1,40}$/.test(look || '')) return;
   const changed = (await setting(env, 'look')) !== look;
   const rows = await sql(env, `SELECT id, post, EXISTS (SELECT 1 FROM marketing_events e WHERE e.post_id = p.id AND e.event = 'edited') AS edited FROM marketing_posts p WHERE ${OPEN}`);
-  const todo = rows.map((r) => ({ ...r, next: heal(r, drafts.find((d) => d?.id === r.id)) })).filter((r) => changed || JSON.stringify(r.next) !== JSON.stringify(r.post));
+  const todo = rows.filter((r) => !isLocal(r.post)).map((r) => ({ ...r, next: heal(r, drafts.find((d) => d?.id === r.id)) })).filter((r) => changed || JSON.stringify(r.next) !== JSON.stringify(r.post));
   if (todo.length) await setSetting(env, `backup:${look}:${Date.now()}`, JSON.stringify(todo.map(({ id, post }) => ({ id, post })))); // the posts as they were
   for (const r of todo) {
     const done = await sql(env, `UPDATE marketing_posts SET post = $2, ${RESET} WHERE id = $1 AND ${OPEN} RETURNING id`, [r.id, JSON.stringify(r.next)]);

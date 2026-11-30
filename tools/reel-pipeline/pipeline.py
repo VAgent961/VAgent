@@ -5,12 +5,15 @@
   pipeline.py approve <id> <id>     4. owner approval (id typed twice; refuses silent drafts)
   pipeline.py reject <id>           4. owner rejection (never scheduled)
   pipeline.py schedule              4. gives approved reels the next post slot (hand-off file only)
+  pipeline.py queue <id> | run-queue   wait for the credit guard, then voice, build, stage and alert (daily job)
+  pipeline.py stage <id>            put a built reel on city.vagent.online/marketing for approval (never approves)
   pipeline.py status | site | notify "text"
 """
 import html, json, math, os, re, shutil, subprocess, sys, urllib.error, urllib.request, wave
 from datetime import timedelta
 from pathlib import Path
 import align, ledger
+from ad import ad
 
 HERE = Path(__file__).parent
 ROOT = HERE.parents[1]
@@ -18,6 +21,8 @@ OUT = HERE / "out"
 CFG = json.loads((HERE / "config.json").read_text())
 FPS = 30
 MSA = "سوف الذي التي الذين لماذا الآن نحن يمكنك ليس لكي أيضا هل ماذا".split()
+# words a viewer who knows nothing about tech should never meet ("V Agent" itself is the only exception)
+JARGON = r"(?<![\w])(AI|automation|workflow|agent|API|n8n|chatbot|bot|CRM|ذكاء|اصطناعي|الذكاء|الاصطناعي|ذكاء_اصطناعي|أتمتة|اتمتة|أوتوميشن|بوت|خوارزمي\w*)(?![\w])"
 HYPE = ["100%", "مضمون", "guarantee", "أفضل شركة", "مجاناً", "ببلاش"]
 
 def load(rid):
@@ -31,12 +36,33 @@ def state(rid, **change):
         s.update(change); p.parent.mkdir(parents=True, exist_ok=True); p.write_text(json.dumps(s, ensure_ascii=False, indent=1))
     return s
 
+FOLLOW = re.compile(r"تابع|فولو")
+SHARE = re.compile(r"[مب]?ن?ن(شر|شارك)")
+
+def follow_ask(text):
+    """True when the text asks to follow AND says why (we post/share everything here)."""
+    t = re.sub(r"[\u064B-\u0652]", "", text)
+    return bool(FOLLOW.search(t) and SHARE.search(t))
+
 def fact_check(r):
     """Every line is a hook/cta with no claim, or cites a quote that really is in the repo."""
     rows, bad = [], []
     words = " ".join(l["text"] for l in r["lines"] + [{"text": r["caption"]}])
     bad += [f"formal Arabic word: {w}" for w in MSA if re.search(rf"(?<!\w){w}(?!\w)", words)]
     bad += [f"unprovable claim: {w}" for w in HYPE if w.lower() in words.lower()]
+    last = r["lines"][-1]
+    if not r.get("preview_only") and (last.get("kind") != "cta" or not (follow_ask(last["text"]) and follow_ask(last.get("say", last["text"])))):
+        bad.append("the closing cta line must ask to follow because we post and share everything here (see template.json)")
+    if not follow_ask(r["caption"]):
+        bad.append("the caption needs the follow line (see template.json)")
+    if len(spoken(r).split()) > CFG["credits"]["max_words"]:
+        bad.append(f"script is {len(spoken(r).split())} spoken words, limit {CFG['credits']['max_words']} (keeps a take near 0.6 credits)")
+    if "ad" in r:  # the animated ad: plain everyday words everywhere, and the follow ask on the end card too
+        screen = json.dumps(r["ad"], ensure_ascii=False) + " " + words + " " + spoken(r)
+        plain = re.sub(r"V ?Agent|ڤي إيجنت", " ", screen).replace("_", " ")
+        bad += [f"tech jargon: {w}" for w in sorted(set(re.findall(JARGON, plain, re.I)))]
+        end = r["ad"]["beats"][-1]
+        if end["kind"] != "end" or not follow_ask(f"{end.get('follow', '')} {end.get('why', '')}"): bad.append("the ad must close on an end card with the follow ask")
     for n, line in enumerate(r["lines"], 1):
         if "evidence" in line:
             file, quote = line["evidence"]
@@ -59,9 +85,11 @@ def api_key():
 
 def voice(r, d):
     """One Carla request per reel, reused if the script did not change. Returns (wav, seconds) or None."""
+    if r.get("take"): d = OUT / r["take"]  # a preview that replays another reel's recording
     wav, said = d / "voice.wav", d / "voice.txt"
     text = spoken(r)
     if not (wav.exists() and said.read_text() == text):
+        if r.get("preview_only"): sys.exit("preview only: its recording is missing, and a preview never spends credits")
         key = api_key()
         if not key: sys.exit("no HAMSA_API_KEY (env or ~/agent-tools/.hamsa-key): nothing was generated or spent")
         try:
@@ -113,7 +141,8 @@ PROBE = """() => { const bad=[];
 
 def render(r, d, made):
     """The published Instagram style: tools/marketing-render's own scene, world, presenter, sound and timeline check
-    (imported read-only), fed with our voice take instead of its voice."""
+    (imported read-only), fed with our voice take instead of its voice. Reels with an "ad" block use ad/ad.py."""
+    if "ad" in r: return ad.render(r, d, made)
     sys.path.insert(0, str(ROOT / "tools/marketing-render"))
     import numpy as np, render as mk
     from playwright.sync_api import sync_playwright
@@ -227,15 +256,18 @@ def build(rid, with_voice, next_take=False):
         for l in r["lines"]: l.pop("next_say", None); l.pop("next_text", None)
         (HERE / "reels" / f"{rid}.json").write_text(json.dumps(r, ensure_ascii=False, indent=1))
     (d / "caption.txt").write_text(r["caption"])
-    state(rid, id=rid, title=r["title"], status="failed_checks" if issues else "preview", voiced=bool(made), style="Instagram (" + r["world"] + ")", pending=[l["next_say"] for l in r["lines"] if "next_say" in l], seconds=round(frames / FPS, 1),
+    state(rid, id=rid, title=r["title"], status="failed_checks" if issues else "preview", voiced=bool(made), style="HyperFrames ad" if "ad" in r else "Instagram (" + r["world"] + ")", pending=[l["next_say"] for l in r["lines"] if "next_say" in l], seconds=round(frames / FPS, 1),
           facts=facts, issues=issues, sync=sync, estimated_credits=ledger.estimate(spoken(r)), built=ledger.now().isoformat(timespec="seconds"), approved=None, slot=None)
-    print(rid, r["world"], f"{frames / FPS:.1f}s", "voiced" if made else "SILENT DRAFT", "issues:", issues or "none")
+    print(rid, state(rid)["style"], f"{frames / FPS:.1f}s", "voiced" if made else "SILENT DRAFT", "issues:", issues or "none")
 
 def approve(rid, again):
     s = state(rid)
     if rid != again: sys.exit("type the id twice to confirm")
     if s.get("status") != "preview": sys.exit(f"not in preview (status: {s.get('status')})")
     if not s.get("voiced"): sys.exit("silent draft: build with --voice first")
+    if load(rid).get("preview_only"): sys.exit("preview only: " + load(rid)["preview_only"])
+    bad = fact_check(load(rid))[1]
+    if bad: sys.exit("not approvable:\n" + "\n".join(bad))
     state(rid, status="approved", approved=ledger.now().isoformat(timespec="seconds")); print(rid, "approved")
 
 def reject(rid):
@@ -248,9 +280,10 @@ def schedule():
         s = json.loads(p.read_text())
         if s["status"] != "approved": continue
         day = ledger.now()
-        while True:
-            day += timedelta(days=1); slot = f"{day.date()} {CFG['post_time']}"
-            if day.strftime("%a") in CFG["post_days"] and slot not in taken: break
+        while True:  # one reel a day, today included if the slot is still ahead
+            slot = f"{day.date()} {CFG['post_time']}"
+            if slot > ledger.now().strftime("%Y-%m-%d %H:%M") and slot not in taken: break
+            day += timedelta(days=1)
         taken.add(slot); state(s["id"], status="scheduled", slot=slot); print(s["id"], "->", slot, "(hand-off only, not posted)")
 
 def notify(text):
@@ -274,6 +307,46 @@ copy.onclick=()=>navigator.clipboard.writeText(out.textContent).then(()=>copy.te
 def sync_text(x):
     return f"{x['checked']} words timed from the audio and checked on screen ({x['heard']:.0%} of the letters recognised)" if x else "not measured (silent)"
 
+QUEUE = OUT / "queue.json"
+
+def queued():
+    return json.loads(QUEUE.read_text()) if QUEUE.exists() else []
+
+def save_queue(items):
+    OUT.mkdir(exist_ok=True); QUEUE.write_text(json.dumps(items, indent=1))
+
+def queue(rid):
+    bad = fact_check(load(rid))[1]
+    if bad or load(rid).get("preview_only"): sys.exit("not queued:\n" + "\n".join(bad or ["preview only"]))
+    if rid not in queued(): save_queue(queued() + [rid])
+    print("queued:", ", ".join(queued()))
+
+def stage(rid):
+    """Puts the video on city.vagent.online/marketing as waiting for approval (never approves, never publishes)."""
+    subprocess.run(["node", str(HERE / "stage.mjs"), rid], check=True)
+
+def run_queue():
+    """Daily job: voices at most ONE waiting script when the credit guard allows, builds it and stages it for approval."""
+    if not queued(): return print("queue empty")
+    rid = queued()[0]
+    r = load(rid)
+    if not (OUT / rid / "voice.txt").exists() or (OUT / rid / "voice.txt").read_text() != spoken(r):
+        try: ledger.check(json.loads(ledger.PATH.read_text()) if ledger.PATH.exists() else {}, rid, ledger.estimate(spoken(r)), ledger.now())
+        except ledger.Blocked as e:
+            told = OUT / "blocked.txt"; line = f"{ledger.now().date()} {rid}"
+            if not told.exists() or told.read_text() != line:  # one alert per reel per day
+                notify(f"VAgent reels: {rid} is waiting, voice not recorded. Credit guard: {e}. 0 credits used."); told.write_text(line)
+            return print("blocked:", e)
+    try: build(rid, True)
+    except (Exception, SystemExit) as x:  # stays queued: tomorrow's run reuses the recording if one was made
+        notify(f"VAgent reels: {rid} did not finish today: {str(x)[:500]}"); raise
+    s = state(rid)
+    if s["status"] != "preview":
+        notify(f"VAgent reels: {rid} was voiced but failed the checks, not staged: " + "; ".join(s["issues"])[:600]); save_queue(queued()[1:]); return
+    stage(rid); save_queue(queued()[1:])
+    m = ledger.status(json.loads(ledger.PATH.read_text()), ledger.now())
+    notify(f"VAgent reel {rid} is ready to review with Carla's voice: https://city.vagent.online/marketing\nApprove before 19:00 Beirut to post at 19:00 (later = next free day). Nothing publishes without your approval.\nCredits {m['month']}: {m['spent']} used, {m['remaining']} of the {ledger.CFG['monthly_cap']} cap left.")
+
 def site():
     """Static review page in out/site (for a Vercel PREVIEW deployment)."""
     s_dir = OUT / "site"; shutil.rmtree(s_dir, ignore_errors=True); s_dir.mkdir(parents=True)
@@ -284,7 +357,7 @@ def site():
         (s_dir / "media").mkdir(exist_ok=True)
         for name in ("reel.mp4", "cover.png"): shutil.copy(p.parent / name, s_dir / "media" / f"{rid}-{name}")
         facts = "".join(f"<li>Line {f['line']}: {e(f['verdict'])}{' · “' + e(f['quote']) + '” (' + e(f['source']) + ')' if 'quote' in f else ''}</li>" for f in s["facts"])
-        waiting = f"<p class=warn>Pronunciation fix not recorded yet (weekly voice limit, free again Monday 7 December). This audio still says the old wording for:</p><ul dir=rtl lang=ar>{''.join(f'<li>{e(x)}</li>' for x in s['pending'])}</ul>" if s.get("pending") else ""
+        waiting = f"<p class=warn>Pronunciation fix not recorded yet (waiting for the voice credit guard). This audio still says the old wording for:</p><ul dir=rtl lang=ar>{''.join(f'<li>{e(x)}</li>' for x in s['pending'])}</ul>" if s.get("pending") else ""
         sound = "Voice: Carla (Hamsa, Lebanese)" if s["voiced"] else "NO VOICEOVER YET (silent draft, estimated timing). Cannot be approved."
         cards.append(f"""<article><h2>{e(s['title'])}</h2><p class=tag>{e(s['status'])} · not published · {s['seconds']}s · {e(s['style'])} style</p><p class=warn>{e(sound)}</p>
 {waiting}<video controls playsinline preload=metadata poster="/media/{rid}-cover.png" src="/media/{rid}-reel.mp4"></video><h3>Script</h3><div dir=rtl lang=ar>{''.join(f'<p>{e(l["text"])}</p>' for l in r['lines'])}</div>
@@ -305,6 +378,9 @@ if __name__ == "__main__":
     elif cmd == "reject": reject(*a)
     elif cmd == "schedule": schedule()
     elif cmd == "site": site()
+    elif cmd == "queue": queue(a[0])
+    elif cmd == "run-queue": run_queue()
+    elif cmd == "stage": stage(a[0])
     elif cmd == "notify": notify(a[0])
     elif cmd == "status":
         print(ledger.status(json.loads(ledger.PATH.read_text()) if ledger.PATH.exists() else {}, ledger.now()))

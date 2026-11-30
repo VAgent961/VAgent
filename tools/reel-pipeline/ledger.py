@@ -44,7 +44,9 @@ def check(data, reel, cost, when):
     s = status(data, when)
     week = when.isocalendar()[:2]
     taken = [e["reel"] for m in data.values() for e in m if datetime.fromisoformat(e["at"]).isocalendar()[:2] == week]
-    reels = set(taken)
+    first = {}  # reel -> day of its first voice call
+    for e in sorted((e for m in data.values() for e in m), key=lambda e: e["at"]):
+        first.setdefault(e["reel"], e["at"][:10])
     if cost > CFG["per_run_max"]:
         raise Blocked(f"one run needs {cost} credits, limit is {CFG['per_run_max']}")
     if s["spent"] + cost > CFG["monthly_cap"]:
@@ -53,8 +55,9 @@ def check(data, reel, cost, when):
         raise Blocked(f"daily pace: {s['today']} + {cost} > {s['daily_allowance']} credits for today")
     if taken.count(reel) >= CFG["takes_per_reel_per_week"]:
         raise Blocked(f"weekly pace: {reel} was already voiced {taken.count(reel)} times this week")
-    if reel not in reels and len(reels) >= CFG["reels_per_week"]:
-        raise Blocked(f"weekly pace: already {len(reels)} reels voiced this week")
+    new_today = [r for r, d in first.items() if d == when.date().isoformat()]
+    if reel not in first and len(new_today) >= CFG["reels_per_day"]:
+        raise Blocked(f"daily cadence: {', '.join(new_today)} already voiced today ({CFG['reels_per_day']} new reel a day)")
 
 def reserve(reel, cost, path=PATH, when=None):
     when = when or now()

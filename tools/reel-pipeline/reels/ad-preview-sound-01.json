@@ -1,0 +1,115 @@
+{
+ "id": "ad-preview-sound-01",
+ "topic": "voice receptionist order",
+ "title": "Sound preview (old script)",
+ "lines": [
+  {
+   "text": "زبونك عم يسأل، وإنت مش فاضي تردّ؟",
+   "kind": "hook",
+   "say": "زبونك عم يسأل، وإنت مش فاضي تردّ؟",
+   "scene": {
+    "title": "عم يسأل؟",
+    "shot": "hook",
+    "items": [
+     "عندكن منّو؟",
+     "قدّيش حقّو؟"
+    ]
+   }
+  },
+  {
+   "text": "V Agent بيعطيك مساعد صوتي بيردّ بالعربي أو بالإنكليزي،",
+   "evidence": [
+    "www/index.html",
+    "Answers in English or Arabic"
+   ],
+   "say": "ڤي إيجنت بيعطيك مساعد صوتي بيردّ بالعربي أو بالإنكليزي،",
+   "scene": {
+    "title": "مساعد صوتي بيردّ",
+    "shot": "phone",
+    "chat": [
+     "you",
+     "عندكن منّو هيدا؟"
+    ]
+   }
+  },
+  {
+   "text": "بيفرجيه البضاعة من لائحة محلّك، وبياخد الطلبية.",
+   "evidence": [
+    "www/index.html",
+    "from a business catalog, shows the product and takes the order"
+   ],
+   "say": "بيفرجيه البضاعة من لائحة محلّك، وبياخد الطلبية.",
+   "scene": {
+    "title": "من لائحة محلّك",
+    "shot": "list",
+    "items": [
+     "بيفرجي البضاعة",
+     "بياخد الطلبية",
+     "وصلت الطلبية"
+    ]
+   }
+  },
+  {
+   "text": "بدّك تجرّب؟ اكتبلي DEMO بالتعليقات.",
+   "kind": "cta",
+   "say": "بدّك تجرّب؟ اكتبلي ديمو بالتعليقات.",
+   "scene": {
+    "title": "Comment DEMO",
+    "shot": "cta",
+    "items": [
+     "Comment DEMO"
+    ],
+    "end": true
+   }
+  }
+ ],
+ "caption": "زبونك عم يسأل وإنت مشغول؟ 🎙️\nVAgent بيعطيك مساعد بيحكي بيردّ بالعربي أو بالإنكليزي، بيفرجي البضاعة وبياخد الطلبية.\nComment DEMO.\nتابعونا لأنو مننشر ومنشارك كل شي هون.\n\n#VAgent #لبنان #محلات",
+ "keyword": "DEMO",
+ "world": "paper-desk",
+ "take": "receptionist-01",
+ "preview_only": "this uses the older recording, which has no spoken follow line. It is for judging the look and the sound.",
+ "ad": {
+  "beats": [
+   {
+    "kind": "inbox",
+    "title": "زبونك|عم يسأل",
+    "who": "رسايل الزباين",
+    "msgs": [
+     "عندكن منّو هيدا؟",
+     "بتوصّلوا؟",
+     "ألو؟ حدا هون؟"
+    ]
+   },
+   {
+    "kind": "reply",
+    "title": "مساعد|صوتي",
+    "who": "V Agent",
+    "ask": "عندكن منّو هيدا؟",
+    "answer": "إيه، هيدا هو!",
+    "stamp": "بالعربي أو بالإنكليزي"
+   },
+   {
+    "kind": "organize",
+    "title": "من لائحة|محلّك",
+    "cards": [
+     [
+      "البضاعة",
+      "فرجاه ياها"
+     ],
+     [
+      "طلبية جديدة",
+      "وصلت الطلبية"
+     ]
+    ],
+    "happy": "وإنت مرتاح"
+   },
+   {
+    "kind": "end",
+    "title": "جرّبه|بنفسك",
+    "box": "اكتبوا بالتعليقات",
+    "follow": "تابعونا",
+    "why": "لأنو مننشر ومنشارك كل شي هون"
+   }
+  ]
+ }
+}

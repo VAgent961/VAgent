@@ -1,0 +1,99 @@
+{
+ "id": "my-reel-01",
+ "topic": "<one line, English>",
+ "title": "<short Arabic title>",
+ "lines": [
+  {
+   "text": "<one everyday problem the owner feels, as a question>",
+   "kind": "hook",
+   "scene": {
+    "title": "زبونك ناطر",
+    "shot": "hook",
+    "items": []
+   }
+  },
+  {
+   "text": "V Agent <what it does about it, in everyday words>",
+   "evidence": [
+    "www/index.html",
+    "<exact quote>"
+   ],
+   "scene": {
+    "title": "ردّ على طول",
+    "shot": "phone",
+    "items": []
+   }
+  },
+  {
+   "text": "<what the owner gets out of it>",
+   "evidence": [
+    "www/index.html",
+    "<exact quote>"
+   ],
+   "scene": {
+    "title": "طلبات وحجوزات",
+    "shot": "list",
+    "items": []
+   }
+  },
+  {
+   "text": "Comment DEMO، وتابعونا لأنو مننشر ومنشارك كل شي هون.",
+   "kind": "cta",
+   "scene": {
+    "title": "Comment DEMO",
+    "shot": "cta",
+    "items": [
+     "Comment DEMO"
+    ],
+    "end": true
+   }
+  }
+ ],
+ "ad": {
+  "beats": [
+   {
+    "kind": "inbox",
+    "title": "<two|words>",
+    "who": "رسايل الزباين",
+    "msgs": [
+     "مرحبا، في موعد بكرا؟",
+     "بدّي أطلب تنين",
+     "ألو؟ حدا هون؟"
+    ]
+   },
+   {
+    "kind": "reply",
+    "title": "<two|words>",
+    "who": "V Agent",
+    "ask": "في موعد بكرا؟",
+    "answer": "أكيد! أي ساعة بتحب؟",
+    "stamp": "انبعت الردّ"
+   },
+   {
+    "kind": "organize",
+    "title": "<two|words>",
+    "cards": [
+     [
+      "حجز جديد",
+      "بكرا الساعة 5"
+     ],
+     [
+      "طلبية جديدة",
+      "قطعتين"
+     ]
+    ],
+    "happy": "وإنت مرتاح"
+   },
+   {
+    "kind": "end",
+    "title": "جرّبه|بنفسك",
+    "box": "اكتبوا بالتعليقات",
+    "follow": "تابعونا",
+    "why": "لأنو مننشر ومنشارك كل شي هون"
+   }
+  ]
+ },
+ "caption": "<the problem, as a question>\n<one plain factual sentence>\nComment DEMO.\nتابعونا لأنو مننشر ومنشارك كل شي هون.\n\n#VAgent #لبنان #شغل",
+ "keyword": "DEMO",
+ "world": "paper-desk"
+}

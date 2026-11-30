@@ -1,0 +1,99 @@
+{
+ "id": "ad-messages-01",
+ "topic": "customer messages answered, orders and bookings",
+ "title": "رسايل الزباين",
+ "lines": [
+  {
+   "text": "زبونك بعتلك مسج، وإنت غرقان بالشغل؟",
+   "kind": "hook",
+   "scene": {
+    "title": "زبونك ناطر",
+    "shot": "hook",
+    "items": []
+   }
+  },
+  {
+   "text": "V Agent بيردّ عليه على طول، تا ما يروح لغيرك.",
+   "evidence": [
+    "www/index.html",
+    "Customer agents that answer from your own catalog"
+   ],
+   "scene": {
+    "title": "ردّ على طول",
+    "shot": "phone",
+    "items": []
+   }
+  },
+  {
+   "text": "وبياخد الطلب أو الحجز، وإنت مرتاح.",
+   "evidence": [
+    "www/index.html",
+    "take bookings or orders"
+   ],
+   "scene": {
+    "title": "طلبات وحجوزات",
+    "shot": "list",
+    "items": []
+   }
+  },
+  {
+   "text": "Comment DEMO، وتابعونا لأنو مننشر ومنشارك كل شي هون.",
+   "kind": "cta",
+   "scene": {
+    "title": "Comment DEMO",
+    "shot": "cta",
+    "items": [
+     "Comment DEMO"
+    ],
+    "end": true
+   }
+  }
+ ],
+ "ad": {
+  "beats": [
+   {
+    "kind": "inbox",
+    "title": "زبونك|ناطر",
+    "who": "رسايل الزباين",
+    "msgs": [
+     "مرحبا، في موعد بكرا؟",
+     "بدّي أطلب تنين",
+     "ألو؟ حدا هون؟"
+    ]
+   },
+   {
+    "kind": "reply",
+    "title": "ردّ|على طول",
+    "who": "V Agent",
+    "ask": "في موعد بكرا؟",
+    "answer": "أكيد! أي ساعة بتحب؟",
+    "stamp": "انبعت الردّ"
+   },
+   {
+    "kind": "organize",
+    "title": "كل شي|مرتّب",
+    "cards": [
+     [
+      "حجز جديد",
+      "بكرا الساعة 5"
+     ],
+     [
+      "طلبية جديدة",
+      "قطعتين"
+     ]
+    ],
+    "happy": "وإنت مرتاح"
+   },
+   {
+    "kind": "end",
+    "title": "جرّبه|بنفسك",
+    "box": "اكتبوا بالتعليقات",
+    "follow": "تابعونا",
+    "why": "لأنو مننشر ومنشارك كل شي هون"
+   }
+  ]
+ },
+ "caption": "زبونك عم يبعتلك وإنت ملبّك؟\nV Agent بيردّ عليه، وبياخد الطلب أو الحجز عنّك.\nComment DEMO.\nتابعونا لأنو مننشر ومنشارك كل شي هون.\n\n#VAgent #لبنان #شغل #محلات",
+ "keyword": "DEMO",
+ "world": "paper-desk"
+}

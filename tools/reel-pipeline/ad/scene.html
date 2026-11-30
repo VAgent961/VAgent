@@ -1,0 +1,166 @@
+<!doctype html>
+<!-- HyperFrames template filled by ad.py. Everything on screen is a function of timeline time. -->
+<html lang="ar" data-resolution="portrait">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1080, height=1920">
+<script src="assets/gsap.min.js"></script>
+<style>
+@font-face{font-family:'VHead';src:url('assets/fonts/Alexandria.ttf');font-weight:100 900}
+@font-face{font-family:'VText';src:url('assets/fonts/IBMPlexSansArabic-SemiBold.ttf');font-weight:600}
+@font-face{font-family:'VText';src:url('assets/fonts/IBMPlexSansArabic-Bold.ttf');font-weight:700}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#F3F1EA}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;background:#F3F1EA;color:#141413;font-family:'VText',sans-serif;font-weight:600}
+.blob{position:absolute;border-radius:50%;background:#EADBCB}
+#blob0{width:760px;height:760px;left:-330px;top:330px;opacity:.75}
+#blob1{width:620px;height:620px;left:760px;top:1080px;opacity:.7}
+#floor{position:absolute;left:0;top:1502px;width:1080px;height:418px;background:#E7DFD0}
+#brand{z-index:3;position:absolute;left:420px;top:165px;width:240px;height:78px}
+.beat{position:absolute;inset:0;opacity:0;z-index:2}
+h1{position:absolute;left:70px;top:272px;width:940px;height:150px;display:flex;justify-content:center;align-items:center;gap:24px;font:800 78px/1.35 'VHead',sans-serif;white-space:nowrap}
+h1 b{display:inline-block;font-weight:800;padding:0 6px;position:relative;isolation:isolate}
+h1 b:last-of-type{color:#FAF9F5;padding:0 28px}
+h1 b:last-of-type::before{content:'';position:absolute;z-index:-1;inset:6px 0;background:#9A4527;border-radius:20px}
+.chat{position:absolute;left:150px;top:452px;width:780px;height:560px;background:#FAF9F5;border:3px solid #141413;border-radius:44px;display:flex;flex-direction:column;gap:20px;padding:0 34px;direction:rtl;box-shadow:0 18px 0 #14141318}
+.bar{display:flex;align-items:center;gap:18px;height:96px;margin:0 -34px;padding:0 34px;border-bottom:3px solid #14141322;font-size:36px;line-height:1.5}
+.bar i{width:50px;height:50px;border-radius:50%;background:#2F6F5E}
+.bar span{flex:1}
+.bar b{min-width:58px;height:58px;border-radius:29px;background:#9A4527;color:#fff;font:800 34px/58px 'VHead',sans-serif;text-align:center}
+.msg{max-width:620px;padding:16px 30px;border-radius:30px;font-size:40px;line-height:1.55;white-space:nowrap}
+.msg.in{align-self:flex-start;background:#E7E2D6;border-top-right-radius:6px}
+.msg.out{align-self:flex-end;background:#9A4527;color:#FAF9F5;border-top-left-radius:6px}
+.typing{position:absolute;left:34px;top:220px;display:flex;gap:12px;padding:30px}
+.typing u{width:18px;height:18px;border-radius:50%;background:#FAF9F5}
+.stamp{margin-top:14px;align-self:center;display:flex;align-items:center;gap:16px;font-size:40px;line-height:1.5;background:#DDEBE3;border-radius:60px;padding:14px 32px}
+.board{position:absolute;left:90px;top:520px;width:900px;height:460px;direction:rtl}
+.ticket{position:relative;width:580px;height:176px;margin-bottom:34px;background:#FAF9F5;border:3px solid #141413;border-radius:30px;padding:14px 34px;display:flex;flex-direction:column;justify-content:center;box-shadow:0 12px 0 #14141318}
+.ticket small{font-size:30px;line-height:1.5;color:#9A4527}
+.ticket strong{font-size:44px;line-height:1.5;font-weight:700;text-align:right;white-space:nowrap}
+.ticket span{position:absolute;left:30px;top:62px;width:46px;height:46px}
+.owner{position:absolute;left:0;top:14px;width:290px;display:flex;flex-direction:column;align-items:center;gap:18px}
+.note{font:700 38px/1.6 'VText',sans-serif;background:#141413;color:#FAF9F5;border-radius:40px;padding:6px 30px;white-space:nowrap}
+.end{position:absolute;left:100px;top:452px;width:880px;height:560px;display:flex;flex-direction:column;align-items:center;gap:30px;direction:rtl}
+.comment{width:780px;height:230px;background:#FAF9F5;border:3px solid #141413;border-radius:40px;padding:26px 40px;position:relative;box-shadow:0 14px 0 #14141318}
+.comment small{display:block;font-size:34px;line-height:1.5;color:#5C5851}
+.comment strong{display:block;font:800 86px/1.35 'VHead',sans-serif;text-align:right;letter-spacing:4px}
+.comment em{display:inline-block;font-style:normal}
+.comment span{position:absolute;left:34px;bottom:40px;width:100px;height:100px;border-radius:50%;background:#9A4527;color:#fff;font:800 56px/96px 'VHead',sans-serif;text-align:center}
+.follow{font:800 56px/1.6 'VHead',sans-serif;background:#9A4527;color:#FAF9F5;border-radius:70px;padding:14px 70px;white-space:nowrap}
+.why{font:700 44px/1.7 'VText',sans-serif;white-space:nowrap}
+#caps{z-index:3;position:absolute;left:60px;top:1040px;width:960px;height:140px}
+.cg{position:absolute;inset:0;display:none;justify-content:center;align-items:center;gap:10px;direction:rtl;white-space:nowrap}
+.cg span{display:inline-block;font:700 54px/1.7 'VText',sans-serif;padding:0 10px;border-radius:18px;color:#6A655C;unicode-bidi:isolate}
+.cg span.said{color:#141413}
+.cg span.cur{background:#141413;color:#FAF9F5}
+#host{z-index:3;position:absolute;left:300px;top:1196px;width:480px;height:326px}
+#shadow{position:absolute;left:400px;top:1490px;width:280px;height:30px;border-radius:50%;background:#14141326}
+#pet{display:block;overflow:visible}
+.bit{position:absolute;left:540px;top:760px;width:22px;height:30px;border-radius:5px;opacity:0}
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="__TOTAL__" data-width="1080" data-height="1920">
+<div class="blob" id="blob0" data-layout-allow-overflow></div>
+<div class="blob" id="blob1" data-layout-allow-overflow></div>
+<div id="floor"></div>
+<div id="bits" data-layout-ignore></div>
+<img id="brand" src="assets/lockup.svg" alt="VAgent">
+__BEATS__
+<div id="caps">__CAPS__</div>
+<div id="shadow"></div>
+<div id="host">__PET__</div>
+<audio id="mix" class="clip" data-start="0" data-duration="__TOTAL__" data-track-index="1" src="assets/mix.wav"></audio>
+</div>
+<script>
+const D = __DATA__;
+const $ = (s) => document.querySelector(s);
+const tl = gsap.timeline({ paused: true });
+// ── beats: one story scene per script line ──
+D.starts.forEach((s, i) => {
+  const id = '#b' + i, end = D.starts[i + 1];
+  if (i === 0) gsap.set(id, { opacity: 1 }); // the first frame is the cover: never blank
+  else {
+    tl.fromTo(id, { opacity: 0 }, { opacity: 1, duration: .22, ease: 'power1.out' }, s);
+    tl.fromTo(id + ' h1 b', { y: 60, scale: .86 }, { y: 0, scale: 1, duration: .42, stagger: .08, ease: 'back.out(1.7)' }, s);
+  }
+  if (end !== undefined) tl.to(id, { opacity: 0, duration: .16, ease: 'power1.in' }, end - .16);
+});
+const FROM = { left: { x: 110, scale: .8 }, right: { x: -110, scale: .8 }, up: { y: 90 }, pop: { scale: .3 }, dots: { scale: .5 } };
+D.cues.forEach((c) => {
+  tl.fromTo(c.sel, { opacity: 0, ...FROM[c.kind] }, { opacity: 1, x: 0, y: 0, scale: 1, duration: .38, ease: 'back.out(1.6)' }, c.at);
+  if (c.kind === 'dots') { // typing dots leave as the answer lands
+    tl.to(c.sel, { opacity: 0, duration: .12 }, c.at + .62);
+    tl.fromTo(c.sel + ' u', { y: 0 }, { y: -12, duration: .14, stagger: .07, yoyo: true, repeat: 1, ease: 'sine.inOut' }, c.at + .1);
+  }
+});
+const endAt = D.starts[D.starts.length - 1];
+tl.fromTo('.comment em', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: .14, stagger: .12, ease: 'back.out(2)' }, endAt + .3);
+tl.to('.follow', { scale: 1.07, duration: .22, yoyo: true, repeat: 3, ease: 'sine.inOut' }, Math.min(endAt + 2.0, D.total - 1.0));
+tl.fromTo('#blob0', { y: -60 }, { y: 90, duration: D.total, ease: 'sine.inOut' }, 0);
+tl.fromTo('#blob1', { y: 70 }, { y: -80, duration: D.total, ease: 'sine.inOut' }, 0);
+// confetti on the follow ask, seeded so every render is identical
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < 34; i++) {
+  const b = document.createElement('i'); b.className = 'bit'; b.style.background = ['#B5532F', '#2F6F5E', '#CA7C5D', '#141413', '#E0A458'][i % 5]; $('#bits').appendChild(b);
+  const at = Math.min(endAt + 1.15, D.total - 1.2), x = (rnd() - .5) * 980, up = -140 - rnd() * 420;
+  tl.fromTo(b, { x: 0, y: 0, rotation: 0, opacity: 1 }, { x, y: up, rotation: rnd() * 360, duration: .45, ease: 'power2.out', immediateRender: false }, at);
+  tl.to(b, { y: up + 620, rotation: '+=240', opacity: 0, duration: .75, ease: 'power1.in' }, at + .45);
+}
+// ── the host and the captions: pure functions of time ──
+const words = D.words, groupsEl = [...document.querySelectorAll('.cg')], spans = words.map((_, i) => $('#w' + i));
+const clamp = (v) => Math.max(0, Math.min(1, v));
+function captions(t) {
+  let cur = -1;
+  for (let i = 0; i < words.length; i++) if (words[i].t <= t + 1e-4) cur = i;
+  const g = cur < 0 ? 0 : words[cur].g;
+  groupsEl.forEach((el, i) => { el.style.display = i === g ? 'flex' : 'none'; });
+  spans.forEach((el, i) => { el.className = i === cur ? 'cur' : i < cur ? 'said' : ''; });
+}
+const set = (id, a) => { const el = $(id); for (const k in a) el.setAttribute(k, a[k]); };
+function host(t) {
+  const f = Math.min(D.level.length - 1, Math.max(0, Math.floor(t * D.fps + 1e-4)));
+  const loud = D.level[f] || 0;
+  let beat = 0; D.starts.forEach((s, i) => { if (s <= t) beat = i; });
+  const kind = D.kinds[beat], age = t - D.starts[beat];
+  // mouth: closed unless there is real sound on this frame; three shapes
+  const shape = [[1.5, 1], [2.1, .72], [1.05, 1.2]][Math.floor(f / 3) % 3];
+  const open = loud > .1 ? .3 + loud * 1.15 * shape[1] : .24, wide = loud > .1 ? shape[0] : kind === 'organize' || kind === 'end' ? 2 : 1.4;
+  set('#mouth', { x: 6 - wide / 2, y: 3.1, width: wide, height: open, rx: loud > .1 ? .28 : .1 });
+  set('#tongue', { x: 6 - wide * .3, y: 3.1 + open - .32, width: wide * .6, opacity: open > .9 ? 1 : 0 });
+  // eyes: blink, look at the story, smile when it goes well
+  const joy = (kind === 'organize' && age > 1.1) || (kind === 'end' && age > 1.2) || (kind === 'reply' && age > 1.75);
+  const blink = (t + 1.9) % 2.7 < .13 ? .12 : 1;
+  const look = kind === 'inbox' ? Math.sin(t * 4.2) * .28 : 0, up = age > .15 && age < 1.1 && kind !== 'end' ? -.28 : 0;
+  [0, 1].forEach((i) => {
+    set('#eye' + i, { opacity: joy ? 0 : 1, transform: `translate(${look} ${up}) translate(0 ${1.6 * (1 - blink)}) scale(1 ${blink})` });
+    set('#joy' + i, { opacity: joy ? 1 : 0 });
+  });
+  const worry = kind === 'inbox' && age > .7 ? 1 : 0;
+  set('#brows', { opacity: worry }); set('#sweat', { opacity: worry, transform: `translate(0 ${worry ? ((age - .7) % 1.1) * .9 : 0})` });
+  // body: a hop with squash at every new beat, a small breath, a nod with the voice
+  const u = beat ? clamp(age / .5) : 1, hop = Math.sin(Math.PI * u) * (u < 1 ? .9 : 0);
+  const squash = beat && age < .62 && age > .5 ? Math.sin(Math.PI * (age - .5) / .12) * .08 : 0;
+  const breathe = Math.sin(t * 3.1) * .07, sy = 1 - squash - loud * .025;
+  set('#petbody', { transform: `translate(0 ${-hop + breathe + loud * .08}) translate(6 6) rotate(${Math.sin(t * 1.9) * 1.6}) scale(${2 - sy} ${sy}) translate(-6 -6)` });
+  // arms: offset from each other; point up at the story, cheer, wave goodbye
+  let l = Math.sin(t * 2.6) * 6 + loud * 8, r = -Math.sin(t * 2.2 + 1) * 6 - loud * 10;
+  if (kind === 'inbox') r -= 28 * clamp(age / .3);
+  if (kind === 'reply') r -= (38 + Math.sin(t * 9) * 8) * clamp((age - .1) / .25);
+  if (kind === 'organize') { const c = clamp((age - 1.1) / .3); l += 34 * c; r -= 34 * c; }
+  if (kind === 'end') r -= (42 + Math.sin(t * 11) * 22) * clamp(age / .3);
+  set('#armL', { transform: `translate(0 ${-hop + breathe}) rotate(${l} 2 3)` }); set('#armR', { transform: `translate(0 ${-hop + breathe}) rotate(${r} 10 3)` });
+  [0, 1, 2, 3].forEach((i) => set('#leg' + i, { transform: `translate(0 ${-hop * .75 - (kind === 'organize' && age > 1.1 ? Math.max(0, Math.sin(t * 9 + i * 1.7)) * .2 : 0)})` }));
+  gsap.set('#shadow', { scaleX: 1 - hop * .25 });
+  const steam = $('#steam'); if (steam) steam.setAttribute('transform', `translate(0 ${-((t * 1.3) % 1) * .7})`);
+}
+// a setter (not onUpdate) so every seek redraws, even with events suppressed
+let now = 0;
+const clock = { get t() { return now; }, set t(v) { now = v; captions(v); host(v); } };
+tl.fromTo(clock, { t: 0 }, { t: D.total, duration: D.total, ease: 'none' }, 0);
+captions(0); host(0);
+window.__timelines = window.__timelines || {};
+window.__timelines.main = tl;
+</script>
+</body>
+</html>

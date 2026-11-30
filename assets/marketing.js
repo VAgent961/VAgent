@@ -140,15 +140,16 @@
     const node = el('div', { className: 'kit' }, gone && el('div', { className: 'meta', textContent: `Video cleaned up after ${gone}, so it can no longer be downloaded.` }), download, copy, note);
     kits.set(key, node); return node;
   }
+  const preview = (p) => /^local-preview-/.test(p.post.direction?.world || '');
   function card(p) {
     const open = ['rendering', 'review', 'scheduled', 'failed'].includes(p.status);
     const state = p.status === 'scheduled' ? `Approved · ${when(p.slot)}${p.dry_run_at ? ' · dry run done, nothing posted' : ''}` : p.status === 'review' ? 'Waiting for your approval' : p.status === 'rendering' ? (p.error ? `Last render failed (try ${p.attempts} of 3). Trying once more automatically; the same error again stops it` : 'Rendering (usually within 15 to 30 minutes)') : p.status === 'failed' ? 'Failed' : TABS[p.status] || p.status;
     const stuck = p.status === 'failed' && !p.has_video;
-    const side = el('div', {}, el('h2', { textContent: p.post.scenes[0].say, dir: 'auto' }), el('div', { className: 'meta', textContent: `${p.post.lang === 'ar-LB' ? 'Lebanese Arabic' : 'English'} · ${state} · version ${p.version}` }), p.error && el('div', { style: 'color:var(--bad)', textContent: `Error: ${p.error}` }));
+    const side = el('div', {}, el('h2', { textContent: p.post.scenes[0].say, dir: 'auto' }), el('div', { className: 'meta', textContent: `${p.post.lang === 'ar-LB' ? 'Lebanese Arabic' : 'English'} · ${state} · version ${p.version}` }), p.error && el('div', { style: 'color:var(--bad)', textContent: `Error: ${p.error}` }), preview(p) && el('div', { style: 'color:var(--bad)', textContent: `Preview only, cannot be approved: ${p.post.direction.concept}` }));
     if (editing === p.id) side.append(editor(p));
     else side.append(el('p', { className: 'cap', textContent: p.caption, dir: 'auto' }),
       p.post.keyword ? el('div', { className: 'meta', textContent: `Comment keyword: ${p.post.keyword} · ${p.post.info?.title || ''}`, dir: 'auto' }) : '', chip(p.pub?.instagram), tiktokKit(p), p.status === 'scheduled' ? schedule(p) : '', el('div', {},
-      p.status === 'review' && btn('Approve', () => send({ action: 'approve', id: p.id, version: p.version }), 'primary'),
+      p.status === 'review' && !preview(p) && btn('Approve', () => send({ action: 'approve', id: p.id, version: p.version }), 'primary'),
       p.status === 'scheduled' && publishNow(p),
       p.status === 'failed' && p.has_video && btn('Try publishing again', () => send({ action: 'republish', id: p.id, version: p.version }), 'primary'),
       stuck && btn('Render again', () => send({ action: 'retry', id: p.id, version: p.version }), 'primary'),
