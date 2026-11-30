@@ -7,3 +7,4 @@
 ## Notes per round
 - v1: baseline, no pronunciation patches. Waiting for listening notes.
 - v2: notes on v1 = bad language switches, bad Arabic. Voice → ar-LB-RamiNeural, rate +6%; `say` rewrites each line in vocalised Lebanese with English terms in Arabic letters (no Latin, no detached الـ/بـ, no commas at switches); breaks capped at 0.3 s. Waiting for listening notes.
+- v3: notes on v2 = still a bit robotic, some words unclear/merged, silent tail. Light harakat only, commas/exclamations for phrasing, `prosody` (rate/pitch per line, one request each, `line_gap`), `gaps` (tiny breath after a word), `tail` (end trim), new spellings for appointment/update/approve/order. Waiting for listening notes.
