@@ -7,6 +7,21 @@ import { generate, history, sameTopic } from '../_autopilot.js';
 // POST /hook/marketing
 //  - n8n publisher: header X-VAgent-Secret, {action:"tick"}
 //  - render job (GitHub Actions OIDC token): ?action=chunk (raw bytes) or {action: seed|queue|complete|fail}
+// A tick that writes a reel can pass Cloudflare's 120 s wait (error 524): send a space every 15 s, then the JSON.
+// A failed tick breaks the stream, so n8n still sees an error.
+function keepAlive(work) {
+  const text = new TextEncoder();
+  let beat;
+  return new Response(new ReadableStream({
+    async start(c) {
+      c.enqueue(text.encode(' '));
+      beat = setInterval(() => c.enqueue(text.encode(' ')), 15000);
+      try { c.enqueue(text.encode(JSON.stringify(await work))); c.close(); } catch (e) { c.error(e); } finally { clearInterval(beat); }
+    },
+    cancel() { clearInterval(beat); },
+  }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+}
+
 // GET: {posts: [{id, status}]} and nothing else.
 export async function onRequestGet({ env }) {
   await mk.schema(env);
@@ -20,7 +35,7 @@ export async function onRequestPost({ request, env }) {
     const b = await body(request);
     if (!['tick', 'generate', 'check'].includes(b.action)) return bad('Unknown action');
     await mk.schema(env);
-    if (b.action === 'tick') return json(await tick(env));
+    if (b.action === 'tick') return keepAlive(tick(env));
     try {
       // manual: one new idea in today's language into the render queue (never approves or publishes)
       if (b.action === 'generate') { const r = await generate(env, new Date(), null, undefined, b.pageOptional === true, ['en', 'ar-LB'].includes(b.lang) ? b.lang : ''); return r.post ? json({ id: r.post.id, title: r.post.info.title, first: r.post.scenes[0].say, keyword: r.post.keyword }) : bad(r.skipped, 409); }
