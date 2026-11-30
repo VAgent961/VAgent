@@ -15,6 +15,23 @@ out = HERE / f"{name}.mp3"
 if out.exists():
     sys.exit(f"{out.name} already exists: use the next number")
 
+def own_take():
+    """cfg["source"]: use a recorded take instead of TTS: trim, gentle cleanup, one constant gain to cfg["loudness"] + limiter."""
+    a, z = cfg["trim"]
+    base = f"atrim={a}:{z},asetpts=PTS-STARTPTS,{cfg['cleanup']}"
+    cmd = ["ffmpeg", "-hide_banner", "-nostats", "-i", str(HERE / cfg["source"])]
+    log = subprocess.run(cmd + ["-af", base + ",ebur128", "-f", "null", "-"], capture_output=True, check=True).stderr.decode()
+    gain = cfg["loudness"] - float(log.rsplit("I:", 1)[1].split()[0])
+    af = f"{base},volume={gain:.2f}dB,{cfg['audio_filter']},afade=t=in:d=0.03,afade=t=out:st={z - a - 0.12:.3f}:d=0.12"
+    subprocess.run(cmd + ["-loglevel", "error", "-af", af, "-ar", "48000", "-b:a", "160k", str(out)], check=True)
+    # no word timings for a recording; the lines are the intended script, times can be added from a transcript
+    (HERE / f"{name}.json").write_text(json.dumps({"config": cfg, "segments": [{"line": l, "start": None, "end": None} for l in cfg["lines"]], "words": []}, ensure_ascii=False, indent=1))
+    print(out.name, f"{z - a:.1f}s", f"gain {gain:+.1f}dB")
+
+if cfg.get("source"):
+    own_take()
+    sys.exit()
+
 def spoken(line):
     for a, b in cfg["say"].items():  # pronunciation patches, applied in order
         line = line.replace(a, b)

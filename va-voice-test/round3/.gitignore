@@ -1,0 +1,2 @@
+# own recordings stay local (public repo); only the cleaned vN.mp3 is committed
+*.m4a

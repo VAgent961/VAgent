@@ -1,6 +1,6 @@
 {
- "voice": "ar-LB-RamiNeural",
- "rate": "+4%",
+ "voice": "own recording",
+ "rate": "as recorded",
  "pitch": "+0Hz",
  "join": " ",
  "audio_filter": "alimiter=limit=0.84:level=false",
@@ -14,5 +14,11 @@
  ],
  "tail": 0.15,
  "loudness": -16,
- "max_pause": 0.45
+ "max_pause": 0.45,
+ "source": "Voice agent .m4a",
+ "cleanup": "highpass=f=70,afftdn=nr=8:nf=-58:tn=0,acompressor=threshold=-24dB:ratio=2:attack=15:release=200",
+ "trim": [
+  0.48,
+  19.15
+ ]
 }
