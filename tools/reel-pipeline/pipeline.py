@@ -7,10 +7,10 @@
   pipeline.py schedule              4. gives approved reels the next post slot (hand-off file only)
   pipeline.py status | site | notify "text"
 """
-import array, html, json, math, os, re, shutil, subprocess, sys, urllib.error, urllib.request, wave
+import html, json, math, os, re, shutil, subprocess, sys, urllib.error, urllib.request, wave
 from datetime import timedelta
 from pathlib import Path
-import ledger
+import align, ledger
 
 HERE = Path(__file__).parent
 ROOT = HERE.parents[1]
@@ -88,31 +88,13 @@ def voice(r, d):
         with wave.open(str(wav)) as w: ledger.settle(entry, w.getnframes() / w.getframerate(), job.get("totalCost"), job.get("id"))
     with wave.open(str(wav)) as w: return wav, w.getnframes() / w.getframerate()
 
-def pauses(wav):
-    """Where speech starts again after each pause in the voice file."""
-    log = subprocess.run(["ffmpeg", "-nostats", "-i", str(wav), "-af", "silencedetect=n=-38dB:d=0.18", "-f", "null", "-"], capture_output=True, text=True).stderr
-    return [float(t) for t in re.findall(r"silence_end: ([\d.]+)", log)]
-
-def mouth(wav):
-    """Loudness per video frame (0..1): the pet's mouth follows the real voice."""
-    with wave.open(str(wav)) as w:
-        pcm, rate = array.array("h", w.readframes(w.getnframes())), w.getframerate() * w.getnchannels()
-    step = rate // FPS
-    rms = [math.sqrt(sum(x * x for x in pcm[i:i + step]) / step) for i in range(0, len(pcm), step)]
-    top = sorted(rms)[int(len(rms) * .95)] or 1
-    return [0 if v < top * .06 else round(min(1, v / top), 3) for v in rms]
-
-def timings(r, seconds, snaps=()):
-    """Caption times: each line gets its share of the audio by length, moved to the nearest real pause (within 0.9 s)."""
+def timings(r, seconds=None):
+    """Silent drafts only (estimated): each line gets time by its length. Voiced reels use align.py."""
     sizes = [len(l.get("say", l["text"])) for l in r["lines"]]
     total = seconds or len(spoken(r).split()) / 2.1
     at, out = 0.0, []
     for s in sizes:
         out.append([round(at, 2), round(at + total * s / sum(sizes), 2)]); at = out[-1][1]
-    for i in range(1, len(out)):
-        near = min(snaps, key=lambda t: abs(t - out[i][0]), default=None)
-        if near is not None and abs(near - out[i][0]) <= .9 and near > out[i - 1][0]:
-            out[i - 1][1] = out[i][0] = round(near, 2)
     return out, round(total + 1.2, 2)
 
 PROBE = """() => { const bad=[];
@@ -121,6 +103,12 @@ PROBE = """() => { const bad=[];
   const r=document.createRange(); r.selectNodeContents(e);  // title words slide inside clipping boxes: measure the boxes
   for (const q of id==='title' ? [...e.querySelectorAll('b')].map(x=>x.getBoundingClientRect()) : r.getClientRects()) if (q.left<0||q.right>1081||q.top<0||q.bottom>1921) { bad.push('text off screen: '+id); break; }
   if (id!=='title' && e.scrollWidth>e.clientWidth+4) bad.push('text overflows: '+id); }
+ const box=id=>{const e=document.getElementById(id);if(!e)return null;const c=getComputedStyle(e);if(c.display==='none'||+c.opacity<.99)return null;
+   const q=[...e.querySelectorAll(id==='cap'?'span':'strong')].map(x=>x.getBoundingClientRect()).filter(x=>x.width);
+   return q.length?[Math.min(...q.map(x=>x.left)),Math.min(...q.map(x=>x.top)),Math.max(...q.map(x=>x.right)),Math.max(...q.map(x=>x.bottom))]:null};
+ const a=box('cap'),z=box('kw');
+ if(a&&(a[0]<0||a[2]>1080||a[3]>1920))bad.push('caption clipped');
+ if(a&&z&&a[0]<z[2]&&z[0]<a[2]&&a[1]<z[3]&&z[1]<a[3])bad.push('caption overlaps keyword card');
  return bad;}"""
 
 def render(r, d, made):
@@ -134,17 +122,39 @@ def render(r, d, made):
     if made:
         pcm = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(made[0]), "-f", "f32le", "-ac", "1", "-ar", str(rate), "-"], capture_output=True, check=True).stdout
         take = np.frombuffer(pcm, np.float32)
-    snaps = pauses(made[0]) if made else []
-    times, total = timings(r, made[1] if made else None, snaps)
-    parts, scenes, t = [], [], 0.0
-    for n, (line, (a, b)) in enumerate(zip(r["lines"], times)):
-        end = len(take) if made and n == len(times) - 1 else int(b * rate)
-        audio = mk.tighten(take[int(a * rate):end], rate, "ar-LB") if made else np.zeros(int((b - a) * rate), np.float32)
-        clip = np.concatenate([audio, np.zeros(int(rate * (1.4 if n == len(times) - 1 else look["tail"])), np.float32)])
-        words, groups = mk.captions(line["text"], t, audio if made else clip + .03, rate)
-        scenes.append({**line["scene"], "mood": "think" if n == 0 else "talk", "say": line["text"], "start": t, "voice": len(audio) / rate, "dur": len(clip) / rate, "words": words, "groups": groups})
-        t += len(clip) / rate; parts.append(clip)
-    voice = np.concatenate(parts)
+    scenes, issues, errors, sync = [], {}, [], {}
+    tail = 1.4
+    if made:  # the take plays untouched; every caption word gets the time it is really spoken
+        spoken_words, shown = [], []
+        for n, line in enumerate(r["lines"]):
+            said = re.sub(r"(ڤي|V) (إيجنت|Agent)|Comment DEMO", lambda m: m[0].replace(" ", "_"), line.get("say", line["text"])).split()
+            text = line["text"].replace("Comment DEMO", "Comment_DEMO").split()
+            if len(said) != len(text): sys.exit(f"line {n + 1}: caption and spoken text have different word counts")
+            spoken_words += said; shown += [(n, w.replace("_", " ")) for w in text]
+        aligned = align.words(made[0], spoken_words)
+        sync = {"heard": aligned["heard"], "pauses_pinned": aligned["pauses_pinned"]}
+        timed = [(n, {**a, "w": w}) for a, (n, w) in zip(aligned["words"], shown)]
+        lines = [[w for k, w in timed if k == n] for n in range(len(r["lines"]))]
+        # a scene changes in the pause before its first word
+        starts = [0.0] + [max(lines[n - 1][-1]["t"] + .1, lines[n][0]["t"] - .15) for n in range(1, len(lines))]
+        total = made[1] + tail
+        for n, (line, ws) in enumerate(zip(r["lines"], lines)):
+            end = starts[n + 1] if n + 1 < len(lines) else total
+            groups, first = [], 0  # short caption groups, same rule as the published reels
+            for k, w in enumerate(ws):
+                full = k + 1 < len(ws) and len(" ".join(x["w"] for x in ws[first:k + 2])) > 22
+                if w["w"][-1] in ".?!,،؟" or k - first == 3 or full or k == len(ws) - 1: groups.append([first, k]); first = k + 1
+            scenes.append({**line["scene"], "mood": "think" if n == 0 else "talk", "say": line["text"], "start": starts[n], "voice": ws[-1]["end"] - starts[n], "dur": end - starts[n], "words": ws, "groups": groups})
+        voice = np.concatenate([take, np.zeros(int(rate * tail), np.float32)])
+    else:
+        times, total = timings(r, None)
+        for n, (line, (a, b)) in enumerate(zip(r["lines"], times)):
+            dur = b - a + (tail if n == len(times) - 1 else 0)
+            ws, groups = mk.captions(line["text"], a, np.full(int(rate * dur), .03, np.float32), rate)
+            scenes.append({**line["scene"], "mood": "talk", "say": line["text"], "start": a, "voice": b - a, "dur": dur, "words": ws, "groups": groups})
+        total = times[-1][1] + tail
+        voice = np.zeros(int(rate * total), np.float32)
+    t = total
     hop = rate / FPS
     level = [float(np.sqrt(np.mean(voice[int(i * hop):int((i + 1) * hop)] ** 2))) for i in range(int(len(voice) / hop))]
     peak = float(np.percentile(level, 95)) or 1
@@ -153,7 +163,6 @@ def render(r, d, made):
     data = {"lang": "ar-LB", "fps": FPS, "total": t, "scenes": scenes, "level": level, "world": r["world"], "keyword": r["keyword"],
             "logos": {f: mk.uri(mk.ASSETS / "brand" / f) for f in ("lockup.svg", "lockup-dark.svg")}}
     post = {"id": r["id"], "keyword": r["keyword"], "direction": {"concept": r["title"]}}
-    issues, errors = {}, []
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome")
         page = browser.new_page(viewport={"width": 1080, "height": 1920})
@@ -187,12 +196,20 @@ def render(r, d, made):
         if enc.wait(): sys.exit("ffmpeg failed")
         page.evaluate("i => seek(i)", int((scenes[0]["start"] + scenes[0]["voice"] * .85) * FPS))  # cover: the hook
         page.screenshot(path=str(d / "cover.png"))
+        for sc in scenes if made else []:
+            for k, w in enumerate(sc["words"]):
+                nxt = sc["words"][k + 1]["t"] if k + 1 < len(sc["words"]) else sc["start"] + sc["dur"]
+                frame = math.ceil(w["t"] * FPS - 1e-6)  # the first frame at or after the word starts
+                if frame / FPS >= nxt: continue
+                page.evaluate("i => seek(i)", frame)
+                shown_now = page.evaluate("() => document.querySelector('#cap span.cur')?.textContent")
+                sync["checked"] = sync.get("checked", 0) + 1
+                if shown_now != w["w"]: errors.append(f"caption out of step at {w['t']}s: shows {shown_now!r}, voice says {w['w']!r}")
         browser.close()
     info = json.loads(subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=width,height,nb_read_frames", "-of", "json", str(video)], capture_output=True, text=True, check=True).stdout)["streams"][0]
     if (info["width"], info["height"]) != (1080, 1920) or abs(int(info["nb_read_frames"]) - frames) > 1: errors.append(f"broken video: {info}")
     if "black_start" in subprocess.run(["ffmpeg", "-i", str(video), "-vf", "blackdetect=d=0.2:pix_th=0.03", "-an", "-f", "null", "-"], capture_output=True, text=True).stderr: errors.append("black frames")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-vf", f"fps=8/{frames / FPS},scale=360:-1,tile=8x1", "-frames:v", "1", str(d / "sheet.jpg")], check=True)
-    sync = [round(min((abs(x - a[0]) for x in snaps), default=9), 2) for a in times[1:]] if made else []
     return sorted([*issues.values(), *errors]), frames, sync
 
 def build(rid, with_voice, next_take=False):
@@ -254,6 +271,9 @@ rows.forEach(r=>r.addEventListener('click',e=>{const v=e.target.dataset.v;if(!v|
 copy.onclick=()=>navigator.clipboard.writeText(out.textContent).then(()=>copy.textContent='Copied');show();
 """
 
+def sync_text(x):
+    return f"{x['checked']} words timed from the audio and checked on screen ({x['heard']:.0%} of the letters recognised)" if x else "not measured (silent)"
+
 def site():
     """Static review page in out/site (for a Vercel PREVIEW deployment)."""
     s_dir = OUT / "site"; shutil.rmtree(s_dir, ignore_errors=True); s_dir.mkdir(parents=True)
@@ -268,7 +288,7 @@ def site():
         sound = "Voice: Carla (Hamsa, Lebanese)" if s["voiced"] else "NO VOICEOVER YET (silent draft, estimated timing). Cannot be approved."
         cards.append(f"""<article><h2>{e(s['title'])}</h2><p class=tag>{e(s['status'])} · not published · {s['seconds']}s · {e(s['style'])} style</p><p class=warn>{e(sound)}</p>
 {waiting}<video controls playsinline preload=metadata poster="/media/{rid}-cover.png" src="/media/{rid}-reel.mp4"></video><h3>Script</h3><div dir=rtl lang=ar>{''.join(f'<p>{e(l["text"])}</p>' for l in r['lines'])}</div>
-<h3>Caption</h3><pre dir=rtl lang=ar>{e(r['caption'])}</pre><h3>Cover</h3><img src="/media/{rid}-cover.png" alt="Cover frame"><h3>Fact check</h3><ul>{facts}</ul><p>Frame check: {e('; '.join(s['issues']) or 'passed')}</p><p>Caption changes, seconds from a voice pause: {e(', '.join(map(str, s.get('sync') or [])) or 'not measured (silent)')}</p><div class=choose data-id="{rid}" data-built="{s['built']}"><button data-v=approve{'' if s['voiced'] and s['status'] == 'preview' else ' disabled'}>Approve</button><button data-v=reject>Reject</button></div></article>""")
+<h3>Caption</h3><pre dir=rtl lang=ar>{e(r['caption'])}</pre><h3>Cover</h3><img src="/media/{rid}-cover.png" alt="Cover frame"><h3>Fact check</h3><ul>{facts}</ul><p>Frame check: {e('; '.join(s['issues']) or 'passed')}</p><p>Caption sync: {e(sync_text(s.get('sync')))}</p><div class=choose data-id="{rid}" data-built="{s['built']}"><button data-v=approve{'' if s['voiced'] and s['status'] == 'preview' else ' disabled'}>Approve</button><button data-v=reject>Reject</button></div></article>""")
     (s_dir / "marketing.html").write_text(f"""<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="noindex,nofollow"><title>Reel review (preview)</title>
 <style>body{{margin:0;padding:24px;background:#141413;color:#FAF9F5;font:16px/1.6 system-ui}}main{{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(300px,420px));justify-content:center}}article{{background:#1f1e1c;padding:18px;border-radius:16px;min-width:0}}video,img{{width:100%;border-radius:10px}}pre{{white-space:pre-wrap}}article pre{{font:inherit}}.warn{{color:#ffb597}}h1{{text-align:center}}.choose{{display:flex;gap:12px}}button{{flex:1;min-height:48px;border:2px solid #FAF9F566;border-radius:10px;background:none;color:inherit;font:600 16px system-ui;cursor:pointer}}button[aria-pressed=true]{{background:#9A4527;border-color:#9A4527}}button:disabled{{opacity:.4;cursor:default}}section{{max-width:864px;margin:24px auto}}section button{{width:100%}}#out{{background:#1f1e1c;padding:14px;border-radius:10px}}</style>
 <h1>VAgent reels: review</h1><p style=text-align:center>Credits {month['month']}: {month['spent']} used, {month['remaining']} left of the {ledger.CFG['monthly_cap']} cap. Nothing on this page is published.</p><main>{''.join(cards)}</main>
