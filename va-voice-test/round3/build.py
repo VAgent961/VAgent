@@ -28,6 +28,13 @@ def own_take():
     (HERE / f"{name}.json").write_text(json.dumps({"config": cfg, "segments": [{"line": l, "start": None, "end": None} for l in cfg["lines"]], "words": []}, ensure_ascii=False, indent=1))
     print(out.name, f"{z - a:.1f}s", f"gain {gain:+.1f}dB")
 
+if cfg.get("track"):  # an already cleaned voice track: copied byte for byte, timings come from its own json
+    out.write_bytes((HERE / cfg["track"]).read_bytes())
+    made = json.loads((HERE / cfg["track"]).with_suffix(".json").read_text())
+    (HERE / f"{name}.json").write_text(json.dumps({**made, "config": cfg}, ensure_ascii=False, indent=1))
+    print(out.name, "copy of", cfg["track"])
+    sys.exit()
+
 if cfg.get("source"):
     own_take()
     sys.exit()

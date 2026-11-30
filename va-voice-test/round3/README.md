@@ -14,3 +14,4 @@
 - v7: exact wording and phrasing supplied by the owner (5 lines, no `say` patches); delivery settings unchanged. Waiting for listening notes.
 - v8: Rami tuning stopped. Voiceover = owner's recording (`source`, local only, gitignored): trimmed, high-pass + light noise reduction, light compression, constant gain to -16 LUFS + limiter. Remove `source` from config to build TTS again.
 - v9: new script test, exact owner wording. No recording of it yet, so Rami TTS with the v7 delivery settings (no tuning). v8 (own recording) config is in `v8.json`; add its `source`/`cleanup`/`trim` back to clean a new take.
+- v10: Rami/TTS dropped for good (owner: output not acceptable). Voiceover = the v8 cleaned recording (`track`), identical audio; lines and timings are v8's, not the v9 script. A new script needs a new recording.
