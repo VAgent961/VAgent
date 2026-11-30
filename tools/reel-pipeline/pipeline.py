@@ -71,23 +71,40 @@ def voice(r, d):
             notify(f"VAgent reels paused: {r['id']} was not voiced. Credit guard: {e}")
             sys.exit(f"BLOCKED: {e}")
         v = CFG["voice"]
-        req = urllib.request.Request(v["url"], json.dumps({"text": text, **{k: v[k] for k in ("speaker", "dialect", "languageId")}}).encode(),
+        req = urllib.request.Request(v["url"], json.dumps({"voiceId": v["voiceId"], "text": text}).encode(),
                                      {"Authorization": f"Token {key}", "Content-Type": "application/json", "User-Agent": "reel-pipeline"})
         try:  # never retried automatically: a retry could be charged twice
-            audio = urllib.request.urlopen(req, timeout=120).read()
-        except urllib.error.HTTPError as e:
-            sys.exit(f"Hamsa answered {e.code}; the reserved credits stay counted")
-        wav.write_bytes(audio); said.write_text(text)
-        with wave.open(str(wav)) as w: ledger.settle(entry, w.getnframes() / w.getframerate())
+            job = json.load(urllib.request.urlopen(req, timeout=180))["data"]
+        except urllib.error.HTTPError as err:
+            why = err.read()[:300].decode(errors="replace").replace(key, "***")
+            if err.code in (400, 401, 402, 403, 404, 422, 429): ledger.release(entry)  # refused: nothing made
+            sys.exit(f"Hamsa answered {err.code}: {why}")
+        (d / "job.json").write_text(json.dumps({k: job.get(k) for k in ("id", "status", "totalCost", "ttsVoiceId", "createdAt")}))
+        link = (job.get("jobResponse") or {}).get("ttsMediaFile") or job.get("mediaUrl")
+        if not link: sys.exit(f"no audio link (job {job.get('id')}, {job.get('status')}); the reserved credits stay counted")
+        raw = d / "voice.src"
+        raw.write_bytes(urllib.request.urlopen(urllib.request.Request(link, headers={"User-Agent": "reel-pipeline"}), timeout=120).read())  # no key sent to the file host
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-c:a", "pcm_s16le", str(wav)], check=True)
+        said.write_text(text)
+        with wave.open(str(wav)) as w: ledger.settle(entry, w.getnframes() / w.getframerate(), job.get("totalCost"), job.get("id"))
     with wave.open(str(wav)) as w: return wav, w.getnframes() / w.getframerate()
 
-def timings(r, seconds):
-    """Caption times: each line gets its share of the audio by length (estimate; check by eye)."""
+def pauses(wav):
+    """Where speech starts again after each pause in the voice file."""
+    log = subprocess.run(["ffmpeg", "-nostats", "-i", str(wav), "-af", "silencedetect=n=-38dB:d=0.18", "-f", "null", "-"], capture_output=True, text=True).stderr
+    return [float(t) for t in re.findall(r"silence_end: ([\d.]+)", log)]
+
+def timings(r, seconds, snaps=()):
+    """Caption times: each line gets its share of the audio by length, moved to the nearest real pause (within 0.9 s)."""
     sizes = [len(l.get("say", l["text"])) for l in r["lines"]]
     total = seconds or len(spoken(r).split()) / 2.1
     at, out = 0.0, []
     for s in sizes:
         out.append([round(at, 2), round(at + total * s / sum(sizes), 2)]); at = out[-1][1]
+    for i in range(1, len(out)):
+        near = min(snaps, key=lambda t: abs(t - out[i][0]), default=None)
+        if near is not None and abs(near - out[i][0]) <= .9 and near > out[i - 1][0]:
+            out[i - 1][1] = out[i][0] = round(near, 2)
     return out, round(total + 1.2, 2)
 
 PROBE = """() => {
@@ -143,7 +160,7 @@ def build(rid, with_voice):
     facts, bad = fact_check(r)
     if bad: sys.exit("script rejected:\n" + "\n".join(bad))
     made = voice(r, d) if with_voice else None
-    times, duration = timings(r, made[1] if made else None)
+    times, duration = timings(r, made[1] if made else None, pauses(made[0]) if made else ())
     data = {**r, "style": pick_style(r), "times": times, "duration": duration}
     issues, frames = render(data, d, made[0] if made else None)
     (d / "caption.txt").write_text(r["caption"])
@@ -187,7 +204,7 @@ def site():
         s = json.loads(p.read_text()); rid, r = s["id"], load(s["id"])
         for name in ("reel.mp4", "cover.png"): shutil.copy(p.parent / name, s_dir / f"{rid}-{name}")
         facts = "".join(f"<li>Line {f['line']}: {e(f['verdict'])}{' · “' + e(f['quote']) + '” (' + e(f['source']) + ')' if 'quote' in f else ''}</li>" for f in s["facts"])
-        sound = "Voice: Carla (Hamsa)" if s["voiced"] else "NO VOICEOVER YET (silent draft, estimated timing). Cannot be approved."
+        sound = "Voice: Carla (Hamsa, Lebanese)" if s["voiced"] else "NO VOICEOVER YET (silent draft, estimated timing). Cannot be approved."
         cards.append(f"""<article><h2>{e(s['title'])}</h2><p class=tag>{e(s['status'])} · not published · {s['seconds']}s · {e(s['style'])} style</p><p class=warn>{e(sound)}</p>
 <video controls playsinline preload=metadata poster="{rid}-cover.png" src="{rid}-reel.mp4"></video><h3>Script</h3><div dir=rtl lang=ar>{''.join(f'<p>{e(l["text"])}</p>' for l in r['lines'])}</div>
 <h3>Caption</h3><pre dir=auto>{e(r['caption'])}</pre><h3>Cover</h3><img src="{rid}-cover.png" alt="Cover frame"><h3>Fact check</h3><ul>{facts}</ul><p>Frame check: {e('; '.join(s['issues']) or 'passed')}</p></article>""")

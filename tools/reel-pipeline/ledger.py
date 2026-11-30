@@ -61,8 +61,14 @@ def reserve(reel, cost, path=PATH, when=None):
         entries.append({"id": f"{reel}@{when.isoformat()}", "reel": reel, "at": when.isoformat(), "credits": cost, "state": "reserved"})
         return entries[-1]["id"]
 
-def settle(entry, seconds, path=PATH):
+def release(entry, path=PATH):
+    """Only for a request Hamsa refused outright (bad key, scope or input): nothing was generated."""
+    with book(path) as data:
+        for m in data.values(): m[:] = [e for e in m if e["id"] != entry]
+
+def settle(entry, seconds, charged=None, job=None, path=PATH):
     """Replace the estimate with the cost of the audio really made. Failed calls are never settled, so they stay charged."""
     with book(path) as data:
         for e in (e for m in data.values() for e in m if e["id"] == entry):
-            e.update(credits=round(seconds / 60 * CFG["per_minute"], 3), seconds=round(seconds, 2), state="spent")
+            computed = round(seconds / 60 * CFG["per_minute"], 3)  # the higher of Hamsa's charge and our own sum is counted
+            e.update(credits=max(computed, charged or 0), computed=computed, hamsa_total_cost=charged, job=job, seconds=round(seconds, 2), state="spent")
