@@ -2,6 +2,7 @@
   pipeline.py check <id>            1. script rules + fact check
   pipeline.py build <id> [--voice]  1-3: style, voice (--voice spends Hamsa credits), 3D render, frame check, cover, caption -> preview
   pipeline.py approve <id> <id>     4. owner approval (id typed twice; refuses silent drafts)
+  pipeline.py reject <id>           4. owner rejection (never scheduled)
   pipeline.py schedule              4. gives approved reels the next post slot (hand-off file only)
   pipeline.py status | site | notify "text"
 """
@@ -175,6 +176,10 @@ def approve(rid, again):
     if not s.get("voiced"): sys.exit("silent draft: build with --voice first")
     state(rid, status="approved", approved=ledger.now().isoformat(timespec="seconds")); print(rid, "approved")
 
+def reject(rid):
+    if state(rid).get("status") not in ("preview", "approved", "scheduled"): sys.exit("nothing to reject")
+    state(rid, status="rejected", approved=None, slot=None); print(rid, "rejected")
+
 def schedule():
     taken = {s.get("slot") for s in map(lambda p: json.loads(p.read_text()), OUT.glob("*/state.json"))}
     for p in sorted(OUT.glob("*/state.json")):
@@ -195,6 +200,15 @@ def notify(text):
     subprocess.run([*git, "commit", "-qm", "chore(reels): telegram note [round3 note]", "--", str(note)], check=True)
     subprocess.run([*git, "push", "-q"], check=True)
 
+# choices are keyed by build, so a re-rendered reel starts undecided
+REVIEW_JS = """
+const rows=[...document.querySelectorAll('.choose')], out=document.getElementById('out'), copy=document.getElementById('copy'), key=r=>'reel:'+r.dataset.id+':'+r.dataset.built;
+function show(){const lines=[];rows.forEach(r=>{const v=localStorage.getItem(key(r));r.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));if(v)lines.push(v+' '+r.dataset.id)});
+ out.textContent=lines.join('\\n')||'No choice yet.';copy.disabled=!lines.length;copy.textContent='Copy decision'}
+rows.forEach(r=>r.addEventListener('click',e=>{const v=e.target.dataset.v;if(!v||e.target.disabled)return;localStorage.getItem(key(r))===v?localStorage.removeItem(key(r)):localStorage.setItem(key(r),v);show()}));
+copy.onclick=()=>navigator.clipboard.writeText(out.textContent).then(()=>copy.textContent='Copied');show();
+"""
+
 def site():
     """Static review page in out/site (for a Vercel PREVIEW deployment)."""
     s_dir = OUT / "site"; shutil.rmtree(s_dir, ignore_errors=True); s_dir.mkdir(parents=True)
@@ -202,16 +216,18 @@ def site():
     month = ledger.status(json.loads(ledger.PATH.read_text()) if ledger.PATH.exists() else {}, ledger.now())
     for p in sorted(OUT.glob("*/state.json")):
         s = json.loads(p.read_text()); rid, r = s["id"], load(s["id"])
-        for name in ("reel.mp4", "cover.png"): shutil.copy(p.parent / name, s_dir / f"{rid}-{name}")
+        (s_dir / "media").mkdir(exist_ok=True)
+        for name in ("reel.mp4", "cover.png"): shutil.copy(p.parent / name, s_dir / "media" / f"{rid}-{name}")
         facts = "".join(f"<li>Line {f['line']}: {e(f['verdict'])}{' · “' + e(f['quote']) + '” (' + e(f['source']) + ')' if 'quote' in f else ''}</li>" for f in s["facts"])
         sound = "Voice: Carla (Hamsa, Lebanese)" if s["voiced"] else "NO VOICEOVER YET (silent draft, estimated timing). Cannot be approved."
         cards.append(f"""<article><h2>{e(s['title'])}</h2><p class=tag>{e(s['status'])} · not published · {s['seconds']}s · {e(s['style'])} style</p><p class=warn>{e(sound)}</p>
-<video controls playsinline preload=metadata poster="{rid}-cover.png" src="{rid}-reel.mp4"></video><h3>Script</h3><div dir=rtl lang=ar>{''.join(f'<p>{e(l["text"])}</p>' for l in r['lines'])}</div>
-<h3>Caption</h3><pre dir=auto>{e(r['caption'])}</pre><h3>Cover</h3><img src="{rid}-cover.png" alt="Cover frame"><h3>Fact check</h3><ul>{facts}</ul><p>Frame check: {e('; '.join(s['issues']) or 'passed')}</p></article>""")
-    (s_dir / "index.html").write_text(f"""<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="noindex,nofollow"><title>Reel review (preview)</title>
-<style>body{{margin:0;padding:24px;background:#141413;color:#FAF9F5;font:16px/1.6 system-ui}}main{{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(300px,420px));justify-content:center}}article{{background:#1f1e1c;padding:18px;border-radius:16px;min-width:0}}video,img{{width:100%;border-radius:10px}}pre{{white-space:pre-wrap}}.warn{{color:#ffb597}}h1{{text-align:center}}</style>
-<h1>VAgent reels: review</h1><p style=text-align:center>Credits {month['month']}: {month['spent']} used, {month['remaining']} left of the {ledger.CFG['monthly_cap']} cap. Nothing on this page is published.</p><main>{''.join(cards)}</main>""")
-    (s_dir / "vercel.json").write_text('{"framework": null, "buildCommand": null, "installCommand": null, "outputDirectory": "."}')
+<video controls playsinline preload=metadata poster="/media/{rid}-cover.png" src="/media/{rid}-reel.mp4"></video><h3>Script</h3><div dir=rtl lang=ar>{''.join(f'<p>{e(l["text"])}</p>' for l in r['lines'])}</div>
+<h3>Caption</h3><pre dir=rtl lang=ar>{e(r['caption'])}</pre><h3>Cover</h3><img src="/media/{rid}-cover.png" alt="Cover frame"><h3>Fact check</h3><ul>{facts}</ul><p>Frame check: {e('; '.join(s['issues']) or 'passed')}</p><div class=choose data-id="{rid}" data-built="{s['built']}"><button data-v=approve{'' if s['voiced'] and s['status'] == 'preview' else ' disabled'}>Approve</button><button data-v=reject>Reject</button></div></article>""")
+    (s_dir / "marketing.html").write_text(f"""<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="noindex,nofollow"><title>Reel review (preview)</title>
+<style>body{{margin:0;padding:24px;background:#141413;color:#FAF9F5;font:16px/1.6 system-ui}}main{{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(300px,420px));justify-content:center}}article{{background:#1f1e1c;padding:18px;border-radius:16px;min-width:0}}video,img{{width:100%;border-radius:10px}}pre{{white-space:pre-wrap}}article pre{{font:inherit}}.warn{{color:#ffb597}}h1{{text-align:center}}.choose{{display:flex;gap:12px}}button{{flex:1;min-height:48px;border:2px solid #FAF9F566;border-radius:10px;background:none;color:inherit;font:600 16px system-ui;cursor:pointer}}button[aria-pressed=true]{{background:#9A4527;border-color:#9A4527}}button:disabled{{opacity:.4;cursor:default}}section{{max-width:864px;margin:24px auto}}section button{{width:100%}}#out{{background:#1f1e1c;padding:14px;border-radius:10px}}</style>
+<h1>VAgent reels: review</h1><p style=text-align:center>Credits {month['month']}: {month['spent']} used, {month['remaining']} left of the {ledger.CFG['monthly_cap']} cap. Nothing on this page is published.</p><main>{''.join(cards)}</main>
+<section><h2>Your decision</h2><p>These buttons only mark your choice in this browser. Nothing changes and nothing is published until you paste the text below into Claude Code.</p><pre id=out>No choice yet.</pre><button id=copy disabled>Copy decision</button></section><script>{REVIEW_JS}</script>""")
+    (s_dir / "vercel.json").write_text('{"framework": null, "buildCommand": null, "installCommand": null, "outputDirectory": ".", "cleanUrls": true, "redirects": [{"source": "/", "destination": "/marketing", "permanent": false}]}')
     print(s_dir)
 
 if __name__ == "__main__":
@@ -220,6 +236,7 @@ if __name__ == "__main__":
         rows, bad = fact_check(load(a[0])); print(json.dumps(rows, ensure_ascii=False, indent=1)); sys.exit("\n".join(bad) if bad else 0)
     elif cmd == "build": build(a[0], "--voice" in a)
     elif cmd == "approve": approve(*a)
+    elif cmd == "reject": reject(*a)
     elif cmd == "schedule": schedule()
     elif cmd == "site": site()
     elif cmd == "notify": notify(a[0])
