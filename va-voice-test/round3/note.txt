@@ -1,0 +1,27 @@
+Hamsa AI Lebanese Arabic (leb) voice options:
+
+1. Beiruti Professional (Male)
+Voice: karim-lb
+
+2. Lebanese Authoritative (Male)
+Voice: tarek-lb
+
+3. Lebanese Realtime Voice (Male)
+Voice: Majd (leb)
+
+4. Lebanese Female Voice — Carla
+Voice: Carla (leb)
+
+5. Lebanese Female Voice — Lara
+Voice: lara-lb
+
+6. Lebanese Female Voice — Rita
+Voice: rita-lb
+
+7. Lebanese Female Voice — Asala
+Voice: Asala (leb)
+
+8. Lebanese Female Voice — Sawsan
+Voice: Sawsan (leb)
+
+Reply with the voice name you want me to use for generating v11.mp3 via Hamsa Text-to-Speech (2 credits/minute).

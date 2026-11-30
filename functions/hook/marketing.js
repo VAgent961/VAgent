@@ -1,4 +1,4 @@
-import { sendAudition, botName } from '../_telegram.js';
+import { sendAudition, sendNote, botName } from '../_telegram.js';
 import { json, bad, body } from '../_lib.js';
 import * as mk from '../_marketing.js';
 import { tick } from '../_publish.js';
@@ -50,6 +50,13 @@ export async function onRequestPost({ request, env }) {
     const bytes = await request.arrayBuffer();
     if (!bytes.byteLength || bytes.byteLength > 5e6) return bad('Bad clip');
     const why = await sendAudition(env, bytes, String(url.searchParams.get('note') || '').slice(0, 800));
+    return why ? bad(why, 502) : json({ ok: true, bot: await botName(env) });
+  }
+  if (url.searchParams.get('action') === 'note') { // same workflow: one text message to the owner's Telegram
+    if (!(await mk.isRenderer(request, 'silma-test'))) return bad('Not allowed', 401);
+    const text = (await request.text()).trim();
+    if (!text || text.length > 4000) return bad('Bad note');
+    const why = await sendNote(env, text);
     return why ? bad(why, 502) : json({ ok: true, bot: await botName(env) });
   }
   if (!(await mk.isRenderer(request))) return bad('Not allowed', 401);
