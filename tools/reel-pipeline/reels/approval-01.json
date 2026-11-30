@@ -1,12 +1,72 @@
-{"id": "approval-01", "topic": "approval publishing review", "title": "Approval-first publishing",
+{
+ "id": "approval-01",
+ "topic": "approval publishing review",
+ "title": "Approval-first publishing",
  "lines": [
-  {"text": "خايف ينزل شي عن شغلك بلا ما تعرف؟", "kind": "hook"},
-  {"text": "عنّا بـ ڤي إيجنت، الفيديو بينكتب وبينعمل لحالو،", "evidence": ["www/index.html", "Our Instagram videos are drafted and rendered automatically"]},
-  {"text": "بس ما بينزل قبل ما صاحب الشغل يوافق.", "evidence": ["www/index.html", "then wait for an owner"]},
-  {"text": "بدّك تعرف أكتر؟ اكتبلي ديمو بالتعليقات.", "kind": "cta"}],
- "caption": "بدّك القرار يضلّ بإيدك؟ ✅\nعنّا بـ ڤي إيجنت الفيديو بينكتب وبينعمل لحالو، وبينطر الموافقة قبل ما ينزل.\nاكتبلي ديمو بالتعليقات.\n\n#VAgent #لبنان #ذكاء_اصطناعي #تسويق",
- "ui": {"panels": [
-  {"title": "منشور جديد", "body": "مين وافق عليه؟"},
-  {"title": "عم يتحضّر", "body": "الكتابة والفيديو", "art": "progress"},
-  {"title": "ناطر الموافقة", "body": "ما بينزل بلاها", "button": "موافق", "pressed": "تمّت الموافقة ✓", "pressAt": 1.6},
-  {"title": "بدّك تعرف أكتر؟", "body": "بالتعليقات تحت", "button": "اكتبلي «ديمو»"}]}}
+  {
+   "text": "خايف ينزل شي عن شغلك بلا ما تعرف؟",
+   "kind": "hook",
+   "say": "خايف ينزل شي عن شغلك بلا ما تعرف؟",
+   "scene": {
+    "title": "بلا علمك؟",
+    "shot": "hook",
+    "items": [
+     "منشور جديد؟",
+     "باسم شغلك؟"
+    ]
+   }
+  },
+  {
+   "text": "عنّا بـ VAgent، الفيديو بينكتب وبينعمل لحالو،",
+   "evidence": [
+    "www/index.html",
+    "Our Instagram videos are drafted and rendered automatically"
+   ],
+   "say": "عنّا بـ ڤي إيجنت، الفيديو بينكتب وبينعمل لحالو،",
+   "next_say": "عنّا بـ V Agent، الفيديو بينكتب وبينعمل لحالو،",
+   "next_text": "عنّا بـ VAgent، الفيديو بينكتب وبينعمل لحالو،",
+   "scene": {
+    "title": "بينعمل لحالو",
+    "shot": "flow",
+    "items": [
+     "الكتابة",
+     "الفيديو",
+     "ناطر موافقتك"
+    ]
+   }
+  },
+  {
+   "text": "بس ما بينزل قبل ما صاحب الشغل يوافق.",
+   "evidence": [
+    "www/index.html",
+    "then wait for an owner"
+   ],
+   "say": "بس ما بينزل قبل ما صاحب الشغل يوافق.",
+   "scene": {
+    "title": "القرار بإيدك",
+    "shot": "approve",
+    "items": [
+     "منشور جديد عن شغلك."
+    ]
+   }
+  },
+  {
+   "text": "بدّك تعرف أكتر؟ اكتبلي DEMO بالتعليقات.",
+   "kind": "cta",
+   "say": "بدّك تعرف أكتر؟ اكتبلي ديمو بالتعليقات.",
+   "next_say": "بدّك تعرف أكتر؟ Comment DEMO.",
+   "next_text": "بدّك تعرف أكتر؟ Comment DEMO.",
+   "scene": {
+    "title": "Comment DEMO",
+    "shot": "cta",
+    "items": [
+     "Comment DEMO"
+    ],
+    "end": true
+   }
+  }
+ ],
+ "caption": "بدّك القرار يضلّ بإيدك؟ ✅\nعنّا بـ VAgent الفيديو بينكتب وبينعمل لحالو، وبينطر الموافقة قبل ما ينزل.\nComment DEMO.\n\n#VAgent #لبنان #ذكاء_اصطناعي #تسويق",
+ "keyword": "DEMO",
+ "world": "paper-desk"
+}

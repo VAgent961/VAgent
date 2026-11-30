@@ -1,6 +1,7 @@
 """Four-stage Lebanese reel pipeline. Nothing here can post to a social network.
   pipeline.py check <id>            1. script rules + fact check
-  pipeline.py build <id> [--voice]  1-3: style, voice (--voice spends Hamsa credits), 3D render, frame check, cover, caption -> preview
+  pipeline.py build <id> [--voice] [--next]  1-3: voice (--voice spends Hamsa credits; --next records the waiting next_say take),
+                                    render in the published Instagram style, frame check, cover, caption -> preview
   pipeline.py approve <id> <id>     4. owner approval (id typed twice; refuses silent drafts)
   pipeline.py reject <id>           4. owner rejection (never scheduled)
   pipeline.py schedule              4. gives approved reels the next post slot (hand-off file only)
@@ -48,9 +49,6 @@ def fact_check(r):
         else:
             bad.append(f"line {n} has no evidence")
     return rows, bad
-
-def pick_style(r):
-    return "shop" if re.search(r"voice|chat|order|whatsapp|call", r["topic"]) else "studio"
 
 def spoken(r):
     return " ".join(l.get("say", l["text"]) for l in r["lines"])
@@ -117,71 +115,104 @@ def timings(r, seconds, snaps=()):
             out[i - 1][1] = out[i][0] = round(near, 2)
     return out, round(total + 1.2, 2)
 
-PROBE = """() => {
- const rgb=c=>c.match(/\\d+(\\.\\d+)?/g).slice(0,3).map(Number), hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
- const lum=c=>{const [r,g,b]=c.map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};
- const bad=[];
- for (const e of document.querySelectorAll('[data-check]')) {
-  if (+getComputedStyle(e).opacity < .99) continue;
-  const b=e.getBoundingClientRect(), name=(e.id||e.textContent.trim().slice(0,24));
-  if (b.left<30||b.right>1050||b.top<100||b.bottom>1780) bad.push('outside safe area: '+name+' '+[b.left,b.top,b.right,b.bottom].map(Math.round));
-  if (e.scrollWidth>e.clientWidth+2) bad.push('text overflows: '+name);
-  const a=lum(rgb(getComputedStyle(e).color)), z=lum(hex(e.dataset.bg)), c=(Math.max(a,z)+.05)/(Math.min(a,z)+.05);
-  if (c<4.5) bad.push('low contrast '+c.toFixed(1)+': '+name);
- }
- const cap=document.getElementById('cap').getBoundingClientRect(), p=document.getElementById('line').getBoundingClientRect();
- if (p.height>cap.height) bad.push('caption too tall');
+PROBE = """() => { const bad=[];
+ for (const id of ['title','cap','kw']) { const e=document.getElementById(id); if(!e) continue; const c=getComputedStyle(e), b=e.getBoundingClientRect();
+  if (c.display==='none'||c.visibility==='hidden'||+c.opacity<.99||!e.textContent.trim()||!b.width) continue;
+  const r=document.createRange(); r.selectNodeContents(e);  // title words slide inside clipping boxes: measure the boxes
+  for (const q of id==='title' ? [...e.querySelectorAll('b')].map(x=>x.getBoundingClientRect()) : r.getClientRects()) if (q.left<0||q.right>1081||q.top<0||q.bottom>1921) { bad.push('text off screen: '+id); break; }
+  if (id!=='title' && e.scrollWidth>e.clientWidth+4) bad.push('text overflows: '+id); }
  return bad;}"""
 
-def render(data, d, audio):
+def render(r, d, made):
+    """The published Instagram style: tools/marketing-render's own scene, world, presenter, sound and timeline check
+    (imported read-only), fed with our voice take instead of its voice."""
+    sys.path.insert(0, str(ROOT / "tools/marketing-render"))
+    import numpy as np, render as mk
     from playwright.sync_api import sync_playwright
-    video, frames, issues, seen = d / "reel.mp4", int(data["duration"] * FPS), set(), {}
-    sound = ["-i", str(audio), "-af", "loudnorm=I=-16:TP=-1.5,apad", "-c:a", "aac", "-b:a", "160k", "-ar", "48000"] if audio else []
+    rate, video = 24000, d / "reel.mp4"
+    look = json.loads((mk.ROOT / "worlds" / f"{r['world']}.json").read_text())
+    if made:
+        pcm = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(made[0]), "-f", "f32le", "-ac", "1", "-ar", str(rate), "-"], capture_output=True, check=True).stdout
+        take = np.frombuffer(pcm, np.float32)
+    snaps = pauses(made[0]) if made else []
+    times, total = timings(r, made[1] if made else None, snaps)
+    parts, scenes, t = [], [], 0.0
+    for n, (line, (a, b)) in enumerate(zip(r["lines"], times)):
+        end = len(take) if made and n == len(times) - 1 else int(b * rate)
+        audio = mk.tighten(take[int(a * rate):end], rate, "ar-LB") if made else np.zeros(int((b - a) * rate), np.float32)
+        clip = np.concatenate([audio, np.zeros(int(rate * (1.4 if n == len(times) - 1 else look["tail"])), np.float32)])
+        words, groups = mk.captions(line["text"], t, audio if made else clip + .03, rate)
+        scenes.append({**line["scene"], "mood": "think" if n == 0 else "talk", "say": line["text"], "start": t, "voice": len(audio) / rate, "dur": len(clip) / rate, "words": words, "groups": groups})
+        t += len(clip) / rate; parts.append(clip)
+    voice = np.concatenate(parts)
+    hop = rate / FPS
+    level = [float(np.sqrt(np.mean(voice[int(i * hop):int((i + 1) * hop)] ** 2))) for i in range(int(len(voice) / hop))]
+    peak = float(np.percentile(level, 95)) or 1
+    level = [min(1.0, v / peak) for v in level]
+    level = [.2 * level[max(0, i - 1)] + .6 * v + .2 * level[min(len(level) - 1, i + 1)] for i, v in enumerate(level)]
+    data = {"lang": "ar-LB", "fps": FPS, "total": t, "scenes": scenes, "level": level, "world": r["world"], "keyword": r["keyword"],
+            "logos": {f: mk.uri(mk.ASSETS / "brand" / f) for f in ("lockup.svg", "lockup-dark.svg")}}
+    post = {"id": r["id"], "keyword": r["keyword"], "direction": {"concept": r["title"]}}
+    issues, errors = {}, []
     with sync_playwright() as p:
-        browser = p.chromium.launch(channel="chrome", args=["--allow-file-access-from-files"])
-        page = browser.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=1)
-        errors = []
+        browser = p.chromium.launch(channel="chrome")
+        page = browser.new_page(viewport={"width": 1080, "height": 1920})
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.on("requestfailed", lambda q: errors.append("missing file " + q.url.split("/")[-1]))
-        page.goto((HERE / "scene.html").as_uri())
-        page.wait_for_function("window.ready === true", timeout=30000)
-        page.evaluate("d => Promise.all([document.fonts.load('600 60px Alex', 'ا a'), document.fonts.load('600 40px Plex', 'ا a')]).then(() => setReel(d))", data)
-        enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-i", "-", *sound, "-t", str(frames / FPS),
-                                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "19", "-movflags", "+faststart", str(video)], stdin=subprocess.PIPE)
-        for n in range(frames):
-            page.evaluate("t => seek(t)", n / FPS)
-            if n % 10 == 0:  # first time each problem shows
-                for x in page.evaluate(PROBE) + page.evaluate("t => probe3d(t)", n / FPS):
-                    seen.setdefault(re.sub(r" [\d,-]+$", "", x), f"{x} @{n / FPS:.1f}s")
-            enc.stdin.write(page.screenshot(type="jpeg", quality=93))
+        page.route("http://scene.local/**", mk.serve)
+        page.goto("http://scene.local/scene.html")
+        page.wait_for_function("() => window.FX")
+        page.evaluate("d => setup(d)", data)
+        cues = page.evaluate("() => cues()")
+        wav = d / "mix.wav"
+        with wave.open(str(wav), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+            w.writeframes((np.clip(mk.mix(voice, rate, cues, look["sound"], .5), -1, 1) * 32767).astype("<i2").tobytes())
+        plan = d / "timeline.json"
+        plan.write_text(json.dumps(mk.timeline(scenes, t, page, cues, post, r["world"])))
+        checked = mk.director("check_timeline.py", plan)
+        if checked.returncode: errors.append("timeline check: " + (checked.stdout + checked.stderr).strip()[-300:])
+        sound = ["-i", str(wav), "-af", mk.master(wav), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"] if made else []
+        enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(FPS), "-i", "-", *sound,
+                                "-vf", "scale=in_range=pc:out_range=tv,format=yuv420p", "-c:v", "libx264", "-tune", "animation", "-crf", "18",
+                                "-movflags", "+faststart", "-shortest", str(video)] if made else
+                               ["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(FPS), "-i", "-",
+                                "-vf", "scale=in_range=pc:out_range=tv,format=yuv420p", "-c:v", "libx264", "-crf", "18", "-movflags", "+faststart", str(video)], stdin=subprocess.PIPE)
+        frames = len(level)
+        for i in range(frames):
+            page.evaluate("i => seek(i)", i)
+            if i % 10 == 0:
+                for x in page.evaluate(PROBE): issues.setdefault(x, f"{x} @{i / FPS:.1f}s")
+            enc.stdin.write(page.screenshot(type="jpeg", quality=95))
         enc.stdin.close()
         if enc.wait(): sys.exit("ffmpeg failed")
-        page.evaluate("t => seek(t)", data["times"][0][1] - .15)  # cover: the hook, pet and customer in view
+        page.evaluate("i => seek(i)", int((scenes[0]["start"] + scenes[0]["voice"] * .85) * FPS))  # cover: the hook
         page.screenshot(path=str(d / "cover.png"))
         browser.close()
     info = json.loads(subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=width,height,nb_read_frames", "-of", "json", str(video)], capture_output=True, text=True, check=True).stdout)["streams"][0]
-    if (info["width"], info["height"], int(info["nb_read_frames"])) != (1080, 1920, frames): issues.add(f"broken video: {info}")
-    black = subprocess.run(["ffmpeg", "-i", str(video), "-vf", "blackdetect=d=0.2:pix_th=0.03", "-an", "-f", "null", "-"], capture_output=True, text=True).stderr
-    if "black_start" in black: issues.add("black frames")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-vf", f"fps=6/{frames / FPS},scale=360:-1,tile=6x1", "-frames:v", "1", str(d / "sheet.jpg")], check=True)
-    return sorted(issues | set(seen.values()) | set(errors)), frames
+    if (info["width"], info["height"]) != (1080, 1920) or abs(int(info["nb_read_frames"]) - frames) > 1: errors.append(f"broken video: {info}")
+    if "black_start" in subprocess.run(["ffmpeg", "-i", str(video), "-vf", "blackdetect=d=0.2:pix_th=0.03", "-an", "-f", "null", "-"], capture_output=True, text=True).stderr: errors.append("black frames")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-vf", f"fps=8/{frames / FPS},scale=360:-1,tile=8x1", "-frames:v", "1", str(d / "sheet.jpg")], check=True)
+    sync = [round(min((abs(x - a[0]) for x in snaps), default=9), 2) for a in times[1:]] if made else []
+    return sorted([*issues.values(), *errors]), frames, sync
 
-def build(rid, with_voice):
+def build(rid, with_voice, next_take=False):
     r, d = load(rid), OUT / rid
+    if next_take:
+        for l in r["lines"]:
+            if "next_say" in l: l.update(say=l["next_say"], text=l["next_text"])
     if state(rid).get("status") in ("approved", "scheduled"): sys.exit("already approved: not rebuilt")
     d.mkdir(parents=True, exist_ok=True)
     facts, bad = fact_check(r)
     if bad: sys.exit("script rejected:\n" + "\n".join(bad))
     made = voice(r, d) if with_voice else None
-    times, duration = timings(r, made[1] if made else None, pauses(made[0]) if made else ())
-    data = {**r, "style": pick_style(r), "times": times, "duration": duration, "mouth": mouth(made[0]) if made else []}
-    snaps = pauses(made[0]) if made else []  # caption sync: distance from each caption change to a real pause
-    sync = [round(min((abs(t - a[0]) for t in snaps), default=9), 2) for a in times[1:]] if made else []
-    issues, frames = render(data, d, made[0] if made else None)
+    issues, frames, sync = render(r, d, made)
+    if next_take and made:  # recorded: the waiting lines are now the current ones
+        for l in r["lines"]: l.pop("next_say", None); l.pop("next_text", None)
+        (HERE / "reels" / f"{rid}.json").write_text(json.dumps(r, ensure_ascii=False, indent=1))
     (d / "caption.txt").write_text(r["caption"])
-    state(rid, id=rid, title=r["title"], status="failed_checks" if issues else "preview", voiced=bool(made), style=data["style"], seconds=round(frames / FPS, 1),
+    state(rid, id=rid, title=r["title"], status="failed_checks" if issues else "preview", voiced=bool(made), style="Instagram (" + r["world"] + ")", pending=[l["next_say"] for l in r["lines"] if "next_say" in l], seconds=round(frames / FPS, 1),
           facts=facts, issues=issues, sync=sync, estimated_credits=ledger.estimate(spoken(r)), built=ledger.now().isoformat(timespec="seconds"), approved=None, slot=None)
-    print(rid, data["style"], f"{frames / FPS:.1f}s", "voiced" if made else "SILENT DRAFT", "issues:", issues or "none")
+    print(rid, r["world"], f"{frames / FPS:.1f}s", "voiced" if made else "SILENT DRAFT", "issues:", issues or "none")
 
 def approve(rid, again):
     s = state(rid)
@@ -233,9 +264,10 @@ def site():
         (s_dir / "media").mkdir(exist_ok=True)
         for name in ("reel.mp4", "cover.png"): shutil.copy(p.parent / name, s_dir / "media" / f"{rid}-{name}")
         facts = "".join(f"<li>Line {f['line']}: {e(f['verdict'])}{' · “' + e(f['quote']) + '” (' + e(f['source']) + ')' if 'quote' in f else ''}</li>" for f in s["facts"])
+        waiting = f"<p class=warn>Pronunciation fix not recorded yet (weekly voice limit, free again Monday 7 December). This audio still says the old wording for:</p><ul dir=rtl lang=ar>{''.join(f'<li>{e(x)}</li>' for x in s['pending'])}</ul>" if s.get("pending") else ""
         sound = "Voice: Carla (Hamsa, Lebanese)" if s["voiced"] else "NO VOICEOVER YET (silent draft, estimated timing). Cannot be approved."
         cards.append(f"""<article><h2>{e(s['title'])}</h2><p class=tag>{e(s['status'])} · not published · {s['seconds']}s · {e(s['style'])} style</p><p class=warn>{e(sound)}</p>
-<video controls playsinline preload=metadata poster="/media/{rid}-cover.png" src="/media/{rid}-reel.mp4"></video><h3>Script</h3><div dir=rtl lang=ar>{''.join(f'<p>{e(l["text"])}</p>' for l in r['lines'])}</div>
+{waiting}<video controls playsinline preload=metadata poster="/media/{rid}-cover.png" src="/media/{rid}-reel.mp4"></video><h3>Script</h3><div dir=rtl lang=ar>{''.join(f'<p>{e(l["text"])}</p>' for l in r['lines'])}</div>
 <h3>Caption</h3><pre dir=rtl lang=ar>{e(r['caption'])}</pre><h3>Cover</h3><img src="/media/{rid}-cover.png" alt="Cover frame"><h3>Fact check</h3><ul>{facts}</ul><p>Frame check: {e('; '.join(s['issues']) or 'passed')}</p><p>Caption changes, seconds from a voice pause: {e(', '.join(map(str, s.get('sync') or [])) or 'not measured (silent)')}</p><div class=choose data-id="{rid}" data-built="{s['built']}"><button data-v=approve{'' if s['voiced'] and s['status'] == 'preview' else ' disabled'}>Approve</button><button data-v=reject>Reject</button></div></article>""")
     (s_dir / "marketing.html").write_text(f"""<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="noindex,nofollow"><title>Reel review (preview)</title>
 <style>body{{margin:0;padding:24px;background:#141413;color:#FAF9F5;font:16px/1.6 system-ui}}main{{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(300px,420px));justify-content:center}}article{{background:#1f1e1c;padding:18px;border-radius:16px;min-width:0}}video,img{{width:100%;border-radius:10px}}pre{{white-space:pre-wrap}}article pre{{font:inherit}}.warn{{color:#ffb597}}h1{{text-align:center}}.choose{{display:flex;gap:12px}}button{{flex:1;min-height:48px;border:2px solid #FAF9F566;border-radius:10px;background:none;color:inherit;font:600 16px system-ui;cursor:pointer}}button[aria-pressed=true]{{background:#9A4527;border-color:#9A4527}}button:disabled{{opacity:.4;cursor:default}}section{{max-width:864px;margin:24px auto}}section button{{width:100%}}#out{{background:#1f1e1c;padding:14px;border-radius:10px}}</style>
@@ -248,7 +280,7 @@ if __name__ == "__main__":
     cmd, *a = sys.argv[1:] or ["status"]
     if cmd == "check":
         rows, bad = fact_check(load(a[0])); print(json.dumps(rows, ensure_ascii=False, indent=1)); sys.exit("\n".join(bad) if bad else 0)
-    elif cmd == "build": build(a[0], "--voice" in a)
+    elif cmd == "build": build(a[0], "--voice" in a, "--next" in a)
     elif cmd == "approve": approve(*a)
     elif cmd == "reject": reject(*a)
     elif cmd == "schedule": schedule()

@@ -1,12 +1,73 @@
-{"id": "receptionist-01", "topic": "voice receptionist order", "title": "Voice receptionist",
+{
+ "id": "receptionist-01",
+ "topic": "voice receptionist order",
+ "title": "Voice receptionist",
  "lines": [
-  {"text": "زبونك عم يسأل، وإنت مش فاضي تردّ؟", "kind": "hook"},
-  {"text": "ڤي إيجنت بيعطيك مساعد صوتي بيردّ بالعربي أو بالإنكليزي،", "evidence": ["www/index.html", "Answers in English or Arabic"]},
-  {"text": "بيفرجيه البضاعة من لائحة محلّك، وبياخد الطلبية.", "evidence": ["www/index.html", "from a business catalog, shows the product and takes the order"]},
-  {"text": "بدّك تجرّب؟ اكتبلي ديمو بالتعليقات.", "kind": "cta"}],
- "caption": "زبونك عم يسأل وإنت مشغول؟ 🎙️\nڤي إيجنت بيعطيك مساعد صوتي بيردّ بالعربي أو بالإنكليزي، بيفرجي البضاعة وبياخد الطلبية.\nاكتبلي ديمو بالتعليقات.\n\n#VAgent #لبنان #ذكاء_اصطناعي #محلات",
- "ui": {"panels": [
-  {"title": "سؤال من زبون", "body": "«عندكن منّو هيدا؟»"},
-  {"title": "المساعد الصوتي", "body": "عربي أو إنكليزي", "art": "wave"},
-  {"title": "من لائحة المحل", "body": "وصلت الطلبية ✓", "art": "goods"},
-  {"title": "بدّك تجرّب؟", "body": "بالتعليقات تحت", "button": "اكتبلي «ديمو»"}]}}
+  {
+   "text": "زبونك عم يسأل، وإنت مش فاضي تردّ؟",
+   "kind": "hook",
+   "say": "زبونك عم يسأل، وإنت مش فاضي تردّ؟",
+   "scene": {
+    "title": "عم يسأل؟",
+    "shot": "hook",
+    "items": [
+     "عندكن منّو؟",
+     "قدّيش حقّو؟"
+    ]
+   }
+  },
+  {
+   "text": "VAgent بيعطيك مساعد صوتي بيردّ بالعربي أو بالإنكليزي،",
+   "evidence": [
+    "www/index.html",
+    "Answers in English or Arabic"
+   ],
+   "say": "ڤي إيجنت بيعطيك مساعد صوتي بيردّ بالعربي أو بالإنكليزي،",
+   "next_say": "V Agent بيعطيك مساعد صوتي بيردّ بالعربي أو بالإنكليزي،",
+   "next_text": "VAgent بيعطيك مساعد صوتي بيردّ بالعربي أو بالإنكليزي،",
+   "scene": {
+    "title": "مساعد صوتي بيردّ",
+    "shot": "phone",
+    "chat": [
+     "you",
+     "عندكن منّو هيدا؟"
+    ]
+   }
+  },
+  {
+   "text": "بيفرجيه البضاعة من لائحة محلّك، وبياخد الطلبية.",
+   "evidence": [
+    "www/index.html",
+    "from a business catalog, shows the product and takes the order"
+   ],
+   "say": "بيفرجيه البضاعة من لائحة محلّك، وبياخد الطلبية.",
+   "scene": {
+    "title": "من لائحة محلّك",
+    "shot": "list",
+    "items": [
+     "بيفرجي البضاعة",
+     "بياخد الطلبية",
+     "وصلت الطلبية"
+    ]
+   }
+  },
+  {
+   "text": "بدّك تجرّب؟ اكتبلي DEMO بالتعليقات.",
+   "kind": "cta",
+   "say": "بدّك تجرّب؟ اكتبلي ديمو بالتعليقات.",
+   "next_say": "بدّك تجرّب؟ Comment DEMO.",
+   "next_text": "بدّك تجرّب؟ Comment DEMO.",
+   "scene": {
+    "title": "Comment DEMO",
+    "shot": "cta",
+    "items": [
+     "Comment DEMO"
+    ],
+    "end": true
+   }
+  }
+ ],
+ "caption": "زبونك عم يسأل وإنت مشغول؟ 🎙️\nVAgent بيعطيك مساعد صوتي بيردّ بالعربي أو بالإنكليزي، بيفرجي البضاعة وبياخد الطلبية.\nComment DEMO.\n\n#VAgent #لبنان #ذكاء_اصطناعي #محلات",
+ "keyword": "DEMO",
+ "world": "paper-desk"
+}
