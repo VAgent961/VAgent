@@ -1,0 +1,68 @@
+"""Hamsa credit ledger + budget guard (credits_ledger.json, keyed by YYYY-MM). Every spend is reserved BEFORE the API call."""
+import calendar, fcntl, json, math, os
+from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+HERE = Path(__file__).parent
+CFG = json.loads((HERE / "config.json").read_text())["credits"]
+PATH = HERE / "credits_ledger.json"
+
+class Blocked(Exception):
+    pass
+
+def now():
+    return datetime.now(ZoneInfo(CFG["timezone"]))
+
+def estimate(text):
+    """Credits a script will probably cost (slow reading speed + safety factor, rounded up to 0.1)."""
+    seconds = len(text.split()) / CFG["words_per_second"]
+    return math.ceil(seconds / 60 * CFG["per_minute"] * CFG["safety_factor"] * 10) / 10
+
+@contextmanager
+def book(path=PATH):
+    with open(Path(path).with_suffix(".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        data = json.loads(Path(path).read_text()) if Path(path).exists() else {}  # a corrupt file raises: never reset spend
+        yield data
+        tmp = Path(path).with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=1))
+        os.replace(tmp, path)
+
+def status(data, when):
+    entries = data.get(when.strftime("%Y-%m"), [])
+    spent = sum(e["credits"] for e in entries)
+    today = sum(e["credits"] for e in entries if e["at"][:10] == when.date().isoformat())
+    days_left = calendar.monthrange(when.year, when.month)[1] - when.day + 1
+    remaining = CFG["monthly_cap"] - spent
+    # allowance is fixed at the start of the day: what was left then, spread over the days left
+    return {"month": when.strftime("%Y-%m"), "spent": round(spent, 3), "remaining": round(remaining, 3), "today": round(today, 3),
+            "daily_allowance": round((remaining + today) / days_left, 3), "days_left": days_left}
+
+def check(data, reel, cost, when):
+    s = status(data, when)
+    week = when.isocalendar()[:2]
+    reels = {e["reel"] for m in data.values() for e in m if datetime.fromisoformat(e["at"]).isocalendar()[:2] == week}
+    if cost > CFG["per_run_max"]:
+        raise Blocked(f"one run needs {cost} credits, limit is {CFG['per_run_max']}")
+    if s["spent"] + cost > CFG["monthly_cap"]:
+        raise Blocked(f"monthly cap: {s['spent']} + {cost} > {CFG['monthly_cap']} (the rest of {CFG['plan_per_month']} is the reserve)")
+    if s["today"] + cost > s["daily_allowance"]:
+        raise Blocked(f"daily pace: {s['today']} + {cost} > {s['daily_allowance']} credits for today")
+    if reel not in reels and len(reels) >= CFG["reels_per_week"]:
+        raise Blocked(f"weekly pace: already {len(reels)} reels voiced this week")
+
+def reserve(reel, cost, path=PATH, when=None):
+    when = when or now()
+    with book(path) as data:
+        check(data, reel, cost, when)
+        entries = data.setdefault(when.strftime("%Y-%m"), [])
+        entries.append({"id": f"{reel}@{when.isoformat()}", "reel": reel, "at": when.isoformat(), "credits": cost, "state": "reserved"})
+        return entries[-1]["id"]
+
+def settle(entry, seconds, path=PATH):
+    """Replace the estimate with the cost of the audio really made. Failed calls are never settled, so they stay charged."""
+    with book(path) as data:
+        for e in (e for m in data.values() for e in m if e["id"] == entry):
+            e.update(credits=round(seconds / 60 * CFG["per_minute"], 3), seconds=round(seconds, 2), state="spent")

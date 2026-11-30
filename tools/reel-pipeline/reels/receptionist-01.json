@@ -1,0 +1,8 @@
+{"id": "receptionist-01", "topic": "voice receptionist order", "title": "Voice receptionist",
+ "lines": [
+  {"text": "الزبون عم يسأل، وإنت مش فاضي تردّ؟", "kind": "hook"},
+  {"text": "الـ voice receptionist من VAgent بيردّ بالعربي أو بالإنكليزي،", "say": "الـ voice receptionist من ڤي إيجنت بيردّ بالعربي أو بالإنكليزي،", "evidence": ["www/index.html", "Answers in English or Arabic"]},
+  {"text": "بيفرجي المنتج من الكاتالوغ تبعك، وبياخد الـ order.", "evidence": ["www/index.html", "from a business catalog, shows the product and takes the order"]},
+  {"text": "بدّك تجرّب؟ اكتب demo بالكومنتات.", "kind": "cta"}],
+ "caption": "زبونك عم يسأل وإنت مشغول؟ 🎙️\nالـ voice receptionist من VAgent بيردّ بالعربي أو بالإنكليزي، بيفرجي المنتج وبياخد الـ order.\nاكتب demo بالكومنتات.\n\n#VAgent #لبنان #AI #voiceagent #smallbusiness",
+ "ui": {"user": "عندكن منّو هيدا؟", "bot": "إيه موجود. هيدا هوي 👇", "card": "منتج من الكاتالوغ", "done": "وصل الـ order ✓"}}
