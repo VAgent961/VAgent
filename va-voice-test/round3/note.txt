@@ -1,27 +1,4 @@
-Hamsa AI Lebanese Arabic (leb) voice options:
+Reel review (preview only, nothing published):
+https://hassan-mezher-portfolio-mwzfzqb71-hassan-mezher.vercel.app
 
-1. Beiruti Professional (Male)
-Voice: karim-lb
-
-2. Lebanese Authoritative (Male)
-Voice: tarek-lb
-
-3. Lebanese Realtime Voice (Male)
-Voice: Majd (leb)
-
-4. Lebanese Female Voice — Carla
-Voice: Carla (leb)
-
-5. Lebanese Female Voice — Lara
-Voice: lara-lb
-
-6. Lebanese Female Voice — Rita
-Voice: rita-lb
-
-7. Lebanese Female Voice — Asala
-Voice: Asala (leb)
-
-8. Lebanese Female Voice — Sawsan
-Voice: Sawsan (leb)
-
-Reply with the voice name you want me to use for generating v11.mp3 via Hamsa Text-to-Speech (2 credits/minute).
+2 drafts: receptionist-01, approval-01. They are SILENT: Carla voice needs the Hamsa API key first. Credits used: 0. Reply in Claude Code (this bot's replies are not read).
