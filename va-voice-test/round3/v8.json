@@ -26,29 +26,30 @@
  "segments": [
   {
    "line": "بعدك بتردّ على كل رسالة بإيدك؟ خلّيني فرجيك شغلة بتهوّن عليك.",
-   "start": null,
-   "end": null
+   "start": 0.0,
+   "end": 3.8
   },
   {
    "line": "ڤي إيجنت بيعطيك مساعد ذكي بيجاوب الزباين أونلاين ليل نهار،",
-   "start": null,
-   "end": null
+   "start": 4.1,
+   "end": 8.42
   },
   {
    "line": "بياخد الطلبية، وبيحجز المواعيد، وبيخبّرك كل شي جديد،",
-   "start": null,
-   "end": null
+   "start": 8.42,
+   "end": 11.92
   },
   {
    "line": "وإنت ما عليك إلا توافق. إذا بدّك تجرّب، كتبلي ديمو بالتعليقات،",
-   "start": null,
-   "end": null
+   "start": 12.52,
+   "end": 16.12
   },
   {
    "line": "وأنا بفرجيك كيف بيشتغل.",
-   "start": null,
-   "end": null
+   "start": 16.12,
+   "end": 17.92
   }
  ],
- "words": []
+ "words": [],
+ "timing": "approximate line times from the transcript check and measured pauses"
 }
