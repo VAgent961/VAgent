@@ -20,8 +20,8 @@ const post = {
   id, lang: 'ar-LB', keyword: reel.keyword,
   topic: { key: id, summary: reel.topic.replace(/[^\x20-\x7e]/g, '') },
   info: { title: reel.title, summary: 'V Agent بيردّ على زباينك وبياخد الطلب أو الحجز.' },
-  direction: { world: `local-${final ? '' : 'preview-'}${id}`.slice(0, 41), concept: (final ? `Claude Pet animated ad: ${reel.topic}` : why).slice(0, 200) },
-  scenes: reel.lines.map((l, i) => ({ say: l.text, title: (reel.ad?.beats[i]?.title || l.scene.title).replaceAll('|', ' '), shot: l.scene.shot })),
+  direction: { world: `local-${final ? '' : 'preview-'}${id}`.slice(0, 41), concept: (final ? `${reel.hyperframes ? 'Claude Pet animated ad' : 'Lebanese reel, Carla voice'}: ${reel.topic}` : why).slice(0, 200) },
+  scenes: reel.lines.map((l, i) => ({ say: l.text, title: ((reel.hyperframes && reel.ad?.beats[i]?.title) || l.scene.title).replaceAll('|', ' '), shot: l.scene.shot })),
   caption: captionLines.filter((l) => !l.startsWith('#')).join('\n').trim(),
   hashtags: captionLines.filter((l) => l.startsWith('#')).join(' ').split(/\s+/).filter(Boolean),
 };

@@ -141,12 +141,16 @@ PROBE = """() => { const bad=[];
 
 def render(r, d, made):
     """The published Instagram style: tools/marketing-render's own scene, world, presenter, sound and timeline check
-    (imported read-only), fed with our voice take instead of its voice. Reels with an "ad" block use ad/ad.py."""
-    if "ad" in r: return ad.render(r, d, made)
+    (imported read-only), fed with our voice take instead of its voice: same look and encode as the English reels.
+    Only reels with "hyperframes": true use the HyperFrames ad (ad/ad.py)."""
+    if r.get("hyperframes"): return ad.render(r, d, made)
     sys.path.insert(0, str(ROOT / "tools/marketing-render"))
     import numpy as np, render as mk
     from playwright.sync_api import sync_playwright
     rate, video = 24000, d / "reel.mp4"
+    r["world"] = r.get("world") or f"auto-{r['id']}"  # like the English reels: a world of its own, generated from the name
+    if not (mk.ROOT / "worlds" / f"{r['world']}.json").exists():
+        import newworld; newworld.write(r["world"])
     look = json.loads((mk.ROOT / "worlds" / f"{r['world']}.json").read_text())
     if made:
         pcm = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(made[0]), "-f", "f32le", "-ac", "1", "-ar", str(rate), "-"], capture_output=True, check=True).stdout
@@ -157,7 +161,7 @@ def render(r, d, made):
         spoken_words, shown = [], []
         for n, line in enumerate(r["lines"]):
             said = re.sub(r"(ڤي|V) (إيجنت|Agent)|Comment DEMO", lambda m: m[0].replace(" ", "_"), line.get("say", line["text"])).split()
-            text = line["text"].replace("Comment DEMO", "Comment_DEMO").split()
+            text = re.sub(r"(ڤي|V) (إيجنت|Agent)|Comment DEMO", lambda m: m[0].replace(" ", "_"), line["text"]).split()
             if len(said) != len(text): sys.exit(f"line {n + 1}: caption and spoken text have different word counts")
             spoken_words += said; shown += [(n, w.replace("_", " ")) for w in text]
         aligned = align.words(made[0], spoken_words)
@@ -209,18 +213,19 @@ def render(r, d, made):
         plan.write_text(json.dumps(mk.timeline(scenes, t, page, cues, post, r["world"])))
         checked = mk.director("check_timeline.py", plan)
         if checked.returncode: errors.append("timeline check: " + (checked.stdout + checked.stderr).strip()[-300:])
-        sound = ["-i", str(wav), "-af", mk.master(wav), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"] if made else []
+        sound = ["-i", str(wav), "-af", mk.master(wav), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest"] if made else []
+        cap = min(3600, int(14e6 * 8 / t / 1000) - 224)  # the English encode (render.py), same upload limit
         enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(FPS), "-i", "-", *sound,
-                                "-vf", "scale=in_range=pc:out_range=tv,format=yuv420p", "-c:v", "libx264", "-tune", "animation", "-crf", "18",
-                                "-movflags", "+faststart", "-shortest", str(video)] if made else
-                               ["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(FPS), "-i", "-",
-                                "-vf", "scale=in_range=pc:out_range=tv,format=yuv420p", "-c:v", "libx264", "-crf", "18", "-movflags", "+faststart", str(video)], stdin=subprocess.PIPE)
+                                "-vf", "scale=in_range=pc:out_range=tv:out_color_matrix=bt709:flags=lanczos+accurate_rnd+full_chroma_int,format=yuv420p",
+                                "-c:v", "libx264", "-preset", "slow", "-tune", "animation", "-crf", "18", "-profile:v", "high", "-g", str(FPS * 2), "-maxrate", f"{cap}k", "-bufsize", f"{cap * 2}k",
+                                "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+                                "-movflags", "+faststart", str(video)], stdin=subprocess.PIPE)
         frames = len(level)
         for i in range(frames):
             page.evaluate("i => seek(i)", i)
             if i % 10 == 0:
                 for x in page.evaluate(PROBE): issues.setdefault(x, f"{x} @{i / FPS:.1f}s")
-            enc.stdin.write(page.screenshot(type="jpeg", quality=95))
+            enc.stdin.write(page.screenshot(type="jpeg", quality=100))
         enc.stdin.close()
         if enc.wait(): sys.exit("ffmpeg failed")
         page.evaluate("i => seek(i)", int((scenes[0]["start"] + scenes[0]["voice"] * .85) * FPS))  # cover: the hook
@@ -256,7 +261,7 @@ def build(rid, with_voice, next_take=False):
         for l in r["lines"]: l.pop("next_say", None); l.pop("next_text", None)
         (HERE / "reels" / f"{rid}.json").write_text(json.dumps(r, ensure_ascii=False, indent=1))
     (d / "caption.txt").write_text(r["caption"])
-    state(rid, id=rid, title=r["title"], status="failed_checks" if issues else "preview", voiced=bool(made), style="HyperFrames ad" if "ad" in r else "Instagram (" + r["world"] + ")", pending=[l["next_say"] for l in r["lines"] if "next_say" in l], seconds=round(frames / FPS, 1),
+    state(rid, id=rid, title=r["title"], status="failed_checks" if issues else "preview", voiced=bool(made), style="HyperFrames ad" if r.get("hyperframes") else "Instagram (" + r["world"] + ")", pending=[l["next_say"] for l in r["lines"] if "next_say" in l], seconds=round(frames / FPS, 1),
           facts=facts, issues=issues, sync=sync, estimated_credits=ledger.estimate(spoken(r)), built=ledger.now().isoformat(timespec="seconds"), approved=None, slot=None)
     print(rid, state(rid)["style"], f"{frames / FPS:.1f}s", "voiced" if made else "SILENT DRAFT", "issues:", issues or "none")
 
