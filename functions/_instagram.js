@@ -16,6 +16,8 @@ export function explain(e = {}, status, fb = false) {
   if (/cannot parse access token/i.test(detail)) return `${host} could not read this token. Paste the whole token: EAA… (Meta Unified Login) or IG… (Instagram Login). (${detail})`;
   if (code === 190) return `Token invalid or expired: connect Instagram again. (${host}: ${detail})`;
   if (code === 10 || (code >= 200 && code < 300)) return `Missing permission: the token needs ${fb ? 'instagram_basic, instagram_content_publish, pages_show_list and pages_read_engagement' : 'instagram_business_basic and instagram_business_content_publish'}, on a Business or Creator account. (${detail})`;
+  // media_publish refused while the container is FINISHED: Meta blocks publishing for this app/account (seen on every video since the 28 Nov "API access blocked"), not a video fault
+  if (sub === 2207085) return `Meta refused to publish (code ${code}/${sub}, not a video problem; nothing was posted). Post this one by hand (Download + Copy caption), then reconnect Instagram with an Instagram Login token (IG…) or check Meta Business Suite > Account status / app restrictions. (fbtrace ${e.fbtrace_id || '-'})`;
   if (code === 4 || code === 9 || code === 17 || sub === 2207042) return `Instagram limit reached: try again later. (${detail})`;
   if ([2207003, 2207052, 2207020].includes(sub) || /video_url|media.*(download|fetch)|URI/i.test(detail)) return `Instagram could not fetch the video from its public HTTPS link. (${detail})`;
   if ([2207026, 2207023, 2207004].includes(sub)) return `Instagram rejected the video file. (${detail})`;
