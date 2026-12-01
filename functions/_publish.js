@@ -41,7 +41,7 @@ export function captionFor(post) {
 
 const videoUrl = async (env, id) => { const exp = Math.floor(Date.now() / 1000) + 3600; return `${SITE}/hook/marketing-media?id=${id}&exp=${exp}&sig=${await mediaSig(env, id, exp)}`; };
 const put = (env, id, state) => sql(env, 'UPDATE marketing_posts SET pub = jsonb_set(pub, ARRAY[$2::text], $3::jsonb), updated_at = now() WHERE id = $1', [id, 'instagram', JSON.stringify({ ...state, at: new Date().toISOString() })]);
-const failOn = async (env, id, why) => { await ig.noteError(env, why); await put(env, id, { state: 'failed', error: String(why).slice(0, 250) }); await log(env, id, 'instagram_publish_failed', why); };
+const failOn = async (env, id, why, e) => { if (e?.meta) await log(env, id, 'instagram_meta_error', JSON.stringify(e.meta)); await ig.noteError(env, why); await put(env, id, { state: 'failed', error: String(why).slice(0, 250) }); await log(env, id, 'instagram_publish_failed', why); };
 const doneOn = async (env, id, mediaId) => { await put(env, id, { state: 'published', id: String(mediaId) }); await sql(env, 'UPDATE marketing_posts SET ig_media_id = $2 WHERE id = $1', [id, String(mediaId)]); await log(env, id, 'instagram_published', mediaId); };
 
 // Creates the Reels container; nothing is public until publish in poll().
@@ -62,7 +62,7 @@ async function poll(env, row, s, old) {
   const claim = await sql(env, "UPDATE marketing_posts SET publish_started_at = now(), pub = jsonb_set(pub, '{instagram,state}', '\"publishing\"') WHERE id = $1 AND status = 'publishing' AND pub->'instagram'->>'state' = 'processing' RETURNING id", [row.id]);
   if (!claim.length) return null;
   try { const m = await ig.graph(access, (await ig.user(env)).id + '/media_publish', { creation_id: s.ref }, 'POST'); await doneOn(env, row.id, m.id); }
-  catch (e) { await failOn(env, row.id, 'Unclear result, check Instagram before retrying: ' + e.message); }
+  catch (e) { await failOn(env, row.id, 'Unclear result, check Instagram before retrying: ' + e.message, e); }
 }
 
 async function simulate(env, row) {
@@ -94,7 +94,7 @@ async function launch(env, row, live) {
     else if (!live) await simulate(env, row);
     else {
       await put(env, row.id, { state: 'starting' });
-      try { await start(env, row); } catch (e) { await failOn(env, row.id, e.message); }
+      try { await start(env, row); } catch (e) { await failOn(env, row.id, e.message, e); }
     }
   }
   return (await settle(env, row.id)) || 'publishing';
@@ -128,7 +128,7 @@ export async function tick(env, now = new Date()) {
   for (const row of await sql(env, "SELECT * FROM marketing_posts WHERE status = 'publishing'")) {
     const s = row.pub.instagram, age = Date.now() - Date.parse(s?.at || row.updated_at);
     if (s?.state === 'processing') {
-      try { await poll(env, row, s, age > 36e5); } catch (e) { if (age > 36e5) await failOn(env, row.id, e.message); }
+      try { await poll(env, row, s, age > 36e5); } catch (e) { if (age > 36e5) await failOn(env, row.id, e.message, e); }
     } else if ((!s || ['starting', 'publishing'].includes(s.state)) && age > 6e5) await failOn(env, row.id, 'Unclear result: check Instagram before retrying');
     const end = await settle(env, row.id); if (end) out.push({ id: row.id, result: end });
   }

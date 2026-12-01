@@ -221,10 +221,10 @@ def render_video(post, out, tmp):
             # frames are piped straight into ffmpeg: no frame files on disk
             enc = subprocess.Popen(
                 ["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(FPS), "-i", "-",
-                 "-i", str(wav), "-vf", "scale=in_range=pc:out_range=tv:out_color_matrix=bt709:flags=lanczos+accurate_rnd+full_chroma_int,format=yuv420p",
+                 "-i", str(wav), "-vf", "scale=1080:1920:in_range=pc:out_range=tv:out_color_matrix=bt709:flags=lanczos+accurate_rnd+full_chroma_int,format=yuv420p",
                  "-c:v", "libx264", "-preset", "slow", "-tune", "animation", "-crf", "18", "-profile:v", "high", "-g", str(FPS * 2), "-maxrate", f"{rate_cap}k", "-bufsize", f"{rate_cap * 2}k",
                  "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
-                 "-af", master(wav), "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "192k",
+                 "-af", master(wav), "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "128k", "-r", str(FPS),
                  "-movflags", "+faststart", "-shortest", str(out)], stdin=subprocess.PIPE)
             for i in range(len(data["level"])):
                 page.evaluate("i => seek(i)", i)

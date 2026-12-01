@@ -68,7 +68,7 @@ export async function digest(row) {
   const raw = new TextEncoder().encode(JSON.stringify([row.id, row.version, row.post, row.video_sha, ...(row.targets ? [row.targets] : [])]));
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', raw))].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
-export const log = (env, id, event, detail = '') => sql(env, 'INSERT INTO marketing_events (post_id, event, detail) VALUES ($1, $2, $3)', [id, event, String(detail).slice(0, 300)]);
+export const log = (env, id, event, detail = '') => sql(env, 'INSERT INTO marketing_events (post_id, event, detail) VALUES ($1, $2, $3)', [id, event, String(detail).slice(0, event === 'instagram_meta_error' ? 2000 : 300)]);
 export const dropMedia = (env, id) => sql(env, 'DELETE FROM marketing_media WHERE post_id = $1', [id]);
 // Safety net for a delete that was interrupted: a closed post never keeps video.
 export const sweepMedia = (env) => sql(env, "DELETE FROM marketing_media WHERE post_id IN (SELECT id FROM marketing_posts WHERE status IN ('published', 'declined'))");
@@ -114,9 +114,10 @@ export async function reschedule(env, id, version, at, who) {
   if (!r.length) return 'Choose a future time. If it is one, this post changed: reload first.';
   await log(env, id, 'rescheduled', `${at} ${who}`); return '';
 }
-// After a failed publish: back to review with the video kept. Needs a new approval.
+// After a failed publish: back to review with the video kept. Needs a new approval. The failed container id is dropped
+// (KEEP), so the next publish always creates a fresh one.
 export async function republish(env, id, version, who) {
-  const r = await sql(env, `UPDATE marketing_posts SET status = 'review', slot = NULL, approved_hash = NULL, approved_by = NULL, dry_run_at = NULL, publish_started_at = NULL, error = NULL, ${KEEP}, updated_at = now()
+  const r = await sql(env, `UPDATE marketing_posts SET status = 'review', slot = NULL, approved_hash = NULL, approved_by = NULL, dry_run_at = NULL, ig_container_id = NULL, publish_started_at = NULL, error = NULL, ${KEEP}, updated_at = now()
     WHERE id = $1 AND version = $2 AND status = 'failed' AND video_sha IS NOT NULL RETURNING id`, [id, version]);
   if (!r.length) return 'This post cannot be tried again. Reload first.';
   await log(env, id, 'republish', who); return '';

@@ -215,13 +215,14 @@ def render(r, d, made):
         plan.write_text(json.dumps(mk.timeline(scenes, t, page, cues, post, r["world"])))
         checked = mk.director("check_timeline.py", plan)
         if checked.returncode: errors.append("timeline check: " + (checked.stdout + checked.stderr).strip()[-300:])
-        sound = ["-i", str(wav), "-af", mk.master(wav), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest"] if made else []
+        sound = ["-i", str(wav), "-af", mk.master(wav), "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2", "-shortest"] if made else [
+                 "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2", "-shortest"]  # a silent draft still gets an audio track
         cap = min(3600, int(14e6 * 8 / t / 1000) - 224)  # the English encode (render.py), same upload limit
         enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(FPS), "-i", "-", *sound,
-                                "-vf", "scale=in_range=pc:out_range=tv:out_color_matrix=bt709:flags=lanczos+accurate_rnd+full_chroma_int,format=yuv420p",
+                                "-vf", "scale=1080:1920:in_range=pc:out_range=tv:out_color_matrix=bt709:flags=lanczos+accurate_rnd+full_chroma_int,format=yuv420p",
                                 "-c:v", "libx264", "-preset", "slow", "-tune", "animation", "-crf", "18", "-profile:v", "high", "-g", str(FPS * 2), "-maxrate", f"{cap}k", "-bufsize", f"{cap * 2}k",
                                 "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
-                                "-movflags", "+faststart", str(video)], stdin=subprocess.PIPE)
+                                "-movflags", "+faststart", "-r", str(FPS), str(video)], stdin=subprocess.PIPE)
         frames = len(level)
         for i in range(frames):
             page.evaluate("i => seek(i)", i)

@@ -5,7 +5,7 @@ const ig = await import(R + '_instagram.js'), pub = await import(R + '_publish.j
 const env = { SESSION_SECRET: 's', DATABASE_URL: 'postgres://u:p@h.example/db', ENC_KEY: Buffer.alloc(32, 1).toString('base64') };
 const settings = {}, calls = [], sent = []; let notDue = false, row, pages, telegramDown = false;
 const ID = '17841460984287876', reply = (j, status = 200) => new Response(JSON.stringify(j), { status });
-const queries = [];
+const queries = [], metaLog = [];
 globalThis.fetch = async (url, o = {}) => {
   const u = new URL(url);
   if (u.host === 'api.example') {
@@ -17,6 +17,8 @@ globalThis.fetch = async (url, o = {}) => {
     else if (/INTO marketing_settings/.test(q) && !/ WHERE /.test(q)) settings[p[0]] = p[1];
     else if (/jsonb_set\(pub, ARRAY/.test(q)) row.pub[p[1]] = JSON.parse(p[2]);
     else if (/'\{instagram,state\}'/.test(q)) { row.pub.instagram.state = 'publishing'; rows = [row]; }
+    else if (/SET status = 'failed'/.test(q)) row.status = 'failed';
+    else if (/INTO marketing_events/.test(q) && p[1] === 'instagram_meta_error') metaLog.push(p[2]);
     else if (/SET status = 'publishing'/.test(q)) { row.status = 'publishing'; rows = [row]; }
     else if (/SET status = 'published'/.test(q)) { if (row.status === 'publishing') rows = [row]; row.status = 'published'; row.video_sha = null; }
     else if (/ON CONFLICT \(k\) DO UPDATE SET v = \$2 WHERE/.test(q)) { if (settings[p[0]] !== p[1]) { settings[p[0]] = p[1]; rows = [{}]; } }
@@ -39,9 +41,10 @@ globalThis.fetch = async (url, o = {}) => {
   if (path.endsWith('content_publishing_limit')) return reply({ data: [{ quota_usage: 0 }] });
   if (path.endsWith('/media')) return reply({ id: 'C1' });
   if (path === 'C1') return reply({ status_code: 'FINISHED' });
-  if (path.endsWith('/media_publish')) return reply({ id: 'M1' });
+  if (path.endsWith('/media_publish')) return publishDown ? reply({ error: { code: 1, error_subcode: 99, fbtrace_id: 'TRACE1', message: 'An internal server error occurred.' } }, 400) : reply({ id: 'M1' });
   return reply({ error: { code: 100, message: 'unknown ' + path } }, 400);
 };
+let publishDown = false;
 const TUE = new Date('2026-12-01T03:00:00Z'); // 05:00 Beirut: an active day, before the autopilot starts
 const post = { caption: 'Hi', hashtags: [] };
 const fresh = async () => { row = { id: 'p', post, version: 1, status: 'scheduled', slot: new Date().toISOString(), pub: {}, video_sha: 'x' }; row.approved_hash = await digest(row); };
@@ -64,6 +67,13 @@ assert.match((await pub.publishNow(env, 'p', 1, '', 'o')).error, /confirm/); ass
 assert.match((await pub.publishNow(env, 'p', 1, 'PUBLISH', 'o')).notice, /started/); await pub.tick(env, TUE);
 assert.equal(row.status, 'published'); assert.equal(row.video_sha, null); assert.ok((await pub.publishNow(env, 'p', 1, 'PUBLISH', 'o')).error);
 assert.equal(calls.slice(before).filter((c) => c.path.endsWith('/media_publish')).length, 1);
+// a refused media_publish keeps Meta's ids, and the next try creates a new container
+publishDown = true; await fresh(); const f0 = calls.length;
+await pub.publishNow(env, 'p', 1, 'PUBLISH', 'o'); await pub.tick(env, TUE); assert.equal(row.status, 'failed'); assert.match(metaLog[0], /"error_subcode":99,"fbtrace_id":"TRACE1"/);
+await assert.rejects(ig.graph('EAAx', ID + '/media_publish', {}, 'POST'), (e) => e.meta.code === 1 && e.meta.error_subcode === 99 && e.meta.fbtrace_id === 'TRACE1');
+publishDown = false; Object.assign(row, { status: 'scheduled', pub: {} });
+await pub.publishNow(env, 'p', 1, 'PUBLISH', 'o'); assert.equal(calls.slice(f0).filter((c) => c.path.endsWith('/media')).length, 2);
+await pub.tick(env, TUE); assert.equal(row.status, 'published');
 pages = []; await ig.connect(env, ' EAAdirect\n', '', 'o'); assert.equal((await ig.user(env)).id, ID); assert.equal(settings.ig_expires, 'never');
 await assert.rejects(ig.connect(env, 'abc', '', 'o'), /EAA/);
 await assert.rejects(ig.graph('IGx', 'me', {}, 'GET', 'https://graph.facebook.com/v23.0'), /graph\.facebook\.com could not read/);

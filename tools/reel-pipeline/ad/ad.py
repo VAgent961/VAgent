@@ -189,6 +189,7 @@ def render(r, d, made):
     video = d / "reel.mp4"
     res = subprocess.run([str(HF), "render", str(proj), "-o", str(video), "-f", str(FPS), "--crf", "20"], capture_output=True, text=True, env=ENV)
     if res.returncode or not video.exists(): raise SystemExit("hyperframes render failed:\n" + (res.stdout + res.stderr)[-1200:])
+    export(video)
     streams = json.loads(subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-show_entries", "stream=codec_type,width,height,nb_read_frames", "-of", "json", str(video)], capture_output=True, text=True, check=True).stdout)["streams"]
     v = next(s for s in streams if s["codec_type"] == "video")
     if (v["width"], v["height"]) != (1080, 1920) or abs(int(v["nb_read_frames"]) - frames) > 1: issues.append(f"broken video: {v}")
@@ -214,6 +215,16 @@ PROBE = """() => { const bad=[], W=1080, vis=el=>{for(let x=el;x&&x!==document.b
  if (hit(caps,stage)) bad.push('caption overlaps the story'); if (hit(caps,host)) bad.push('caption overlaps the host'); if (hit(head,stage)) bad.push('headline overlaps the story');
  if (hit(stage,host)) bad.push('story overlaps the host');
  if ([...document.fonts].filter(f=>f.status==='loaded').length<2) bad.push('fonts not loaded'); return bad; }"""
+
+def export(video):
+    """The Instagram upload format: H.264 yuv420p 1080x1920 30 fps, faststart, AAC 48 kHz stereo 128k (silence if there is no sound)."""
+    heard = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", str(video)], capture_output=True, text=True, check=True).stdout.strip()
+    out = video.with_name("export.mp4")
+    silence = [] if heard else ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), *silence, "-map", "0:v:0", "-map", "0:a:0" if heard else "1:a:0",
+                    "-vf", "scale=1080:1920,format=yuv420p", "-r", str(FPS), "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
+                    "-shortest", "-movflags", "+faststart", str(out)], check=True)
+    out.replace(video)
 
 def probe(proj, data, sync):
     from playwright.sync_api import sync_playwright
