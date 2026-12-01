@@ -1,0 +1,66 @@
+{
+ "id": "busy-booking-01",
+ "topic": "booking while busy",
+ "title": "حجز وإنت ملبّك",
+ "lines": [
+  {
+   "text": "إيديك مليانة شغل، وزبون بدو موعد؟",
+   "kind": "hook",
+   "scene": {
+    "title": "بدو موعد",
+    "shot": "hook",
+    "items": [
+     "في موعد بكرا؟",
+     "الساعة كم؟"
+    ]
+   }
+  },
+  {
+   "text": "V Agent بياخد منو الحجز.",
+   "evidence": [
+    "www/index.html",
+    "take bookings or orders"
+   ],
+   "scene": {
+    "title": "الحجز ماشي",
+    "shot": "phone",
+    "items": [
+     "حجز جديد"
+    ],
+    "chat": [
+     "agent",
+     "أي ساعة بتحب؟"
+    ]
+   }
+  },
+  {
+   "text": "وإنت بتكمّل شغلك على رواق.",
+   "evidence": [
+    "www/index.html",
+    "take bookings or orders"
+   ],
+   "scene": {
+    "title": "كمّل شغلك",
+    "shot": "list",
+    "items": [
+     "حجز: بكرا",
+     "وإنت بشغلك"
+    ]
+   }
+  },
+  {
+   "text": "Comment DEMO، وتابعونا لأنو مننشر ومنشارك كل شي هون.",
+   "kind": "cta",
+   "scene": {
+    "title": "Comment DEMO",
+    "shot": "cta",
+    "items": [
+     "Comment DEMO"
+    ],
+    "end": true
+   }
+  }
+ ],
+ "caption": "زبون بدو موعد وإنت ملبّك؟\nV Agent بياخد الحجز عنّك.\nComment DEMO.\nتابعونا لأنو مننشر ومنشارك كل شي هون.\n\n#VAgent #لبنان #شغل",
+ "keyword": "DEMO"
+}

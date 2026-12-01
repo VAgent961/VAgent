@@ -1,0 +1,66 @@
+{
+ "id": "your-approval-01",
+ "topic": "owner approves what goes out",
+ "title": "القرار إلك",
+ "lines": [
+  {
+   "text": "خايف يطلع شي باسمك وإنت مش دريان؟",
+   "kind": "hook",
+   "scene": {
+    "title": "باسمك إنت",
+    "shot": "hook",
+    "items": [
+     "شو انبعت؟",
+     "مين وافق؟"
+    ]
+   }
+  },
+  {
+   "text": "V Agent بيحضّر، وإنت يلي بتوافق.",
+   "evidence": [
+    "www/index.html",
+    "A person approves anything that goes out in your name"
+   ],
+   "scene": {
+    "title": "إنت بتقرّر",
+    "shot": "phone",
+    "items": [
+     "ناطر موافقتك"
+    ],
+    "chat": [
+     "agent",
+     "جاهز، بتوافق؟"
+    ]
+   }
+  },
+  {
+   "text": "ما بيطلع شي باسمك قبل ما تشوفو.",
+   "evidence": [
+    "www/index.html",
+    "A person approves anything that goes out in your name"
+   ],
+   "scene": {
+    "title": "شوف قبل",
+    "shot": "list",
+    "items": [
+     "شفتو",
+     "وافقت"
+    ]
+   }
+  },
+  {
+   "text": "Comment DEMO، وتابعونا لأنو مننشر ومنشارك كل شي هون.",
+   "kind": "cta",
+   "scene": {
+    "title": "Comment DEMO",
+    "shot": "cta",
+    "items": [
+     "Comment DEMO"
+    ],
+    "end": true
+   }
+  }
+ ],
+ "caption": "كل شي باسمك لازم تشوفو أول.\nمع V Agent إنت يلي بتوافق.\nComment DEMO.\nتابعونا لأنو مننشر ومنشارك كل شي هون.\n\n#VAgent #لبنان #شغل",
+ "keyword": "DEMO"
+}

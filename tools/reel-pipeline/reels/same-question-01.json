@@ -1,0 +1,66 @@
+{
+ "id": "same-question-01",
+ "topic": "the same question all day",
+ "title": "نفس السؤال",
+ "lines": [
+  {
+   "text": "كل النهار عم تردّ على نفس السؤال؟",
+   "kind": "hook",
+   "scene": {
+    "title": "نفس السؤال",
+    "shot": "hook",
+    "items": [
+     "في قياسي؟",
+     "عندكن منو؟"
+    ]
+   }
+  },
+  {
+   "text": "V Agent بيجاوب من لستة أغراضك.",
+   "evidence": [
+    "www/index.html",
+    "Customer agents that answer from your own catalog"
+   ],
+   "scene": {
+    "title": "بيجاوب عنّك",
+    "shot": "phone",
+    "items": [
+     "انبعت الردّ"
+    ],
+    "chat": [
+     "agent",
+     "إي، قياسك موجود."
+    ]
+   }
+  },
+  {
+   "text": "وإنت بتخلّي وقتك للزبون يلي قدّامك.",
+   "evidence": [
+    "www/index.html",
+    "Customer agents that answer from your own catalog"
+   ],
+   "scene": {
+    "title": "وقتك إلك",
+    "shot": "list",
+    "items": [
+     "سؤال مجاوب",
+     "زبونك مبسوط"
+    ]
+   }
+  },
+  {
+   "text": "Comment DEMO، وتابعونا لأنو مننشر ومنشارك كل شي هون.",
+   "kind": "cta",
+   "scene": {
+    "title": "Comment DEMO",
+    "shot": "cta",
+    "items": [
+     "Comment DEMO"
+    ],
+    "end": true
+   }
+  }
+ ],
+ "caption": "نفس السؤال مية مرة بالنهار؟\nV Agent بيجاوب زباينك من لستة أغراضك.\nComment DEMO.\nتابعونا لأنو مننشر ومنشارك كل شي هون.\n\n#VAgent #لبنان #شغل",
+ "keyword": "DEMO"
+}

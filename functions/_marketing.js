@@ -2,7 +2,7 @@
 // "scheduled" is the approved state. Publishing to Instagram lives in _publish.js.
 // Video lives in marketing_media (base64 chunks) and is deleted on publish, decline and re-render.
 import { sql, encrypt, decrypt } from './_lib.js';
-import { AR, EPOCH, langOf, asksFor, ASK_LINE, LANG_NAME } from './_lang.js';
+import { AR, TWO_A_DAY, SLOT, langOf, asksFor, ASK_LINE } from './_lang.js';
 
 export const CHUNK = 400000;
 export const SHOTS = ['hook', 'phone', 'flow', 'browser', 'list', 'approve', 'alert', 'cta'];
@@ -86,12 +86,11 @@ export async function approve(env, id, version, who) {
   const err = lint(row.post); if (err) return err;
   if (row.pub?.instagram?.state === 'published') return 'Already published.';
   if (isPreview(row.post)) return 'This is a preview only and cannot be approved. The final voiced reel replaces it.';
-  // next free 19:00 Beirut on a day of this post's language (Mac-rendered: any day), computed by Postgres so daylight saving is right
+  // next free daily slot of this post's language (English 13:30, Arabic 19:00 Beirut, from TWO_A_DAY), computed by Postgres so daylight saving is right
   const done = await sql(env, `UPDATE marketing_posts SET status = 'scheduled', approved_hash = $3, approved_by = $4, targets = NULL, ${KEEP}, error = NULL, dry_run_at = NULL, updated_at = now(), slot = (
-      SELECT s FROM (SELECT (d::date + time '19:00') AT TIME ZONE 'Asia/Beirut' AS s FROM generate_series((now() AT TIME ZONE 'Asia/Beirut')::date::timestamp, (now() AT TIME ZONE 'Asia/Beirut')::date::timestamp + interval '365 days', interval '1 day') d
-        WHERE $6::boolean OR ((d::date - date '${EPOCH}') % 2 = 0) = $5::boolean) c
+      SELECT s FROM (SELECT (d::date + $5::time) AT TIME ZONE 'Asia/Beirut' AS s FROM generate_series(greatest((now() AT TIME ZONE 'Asia/Beirut')::date, date '${TWO_A_DAY}')::timestamp, greatest((now() AT TIME ZONE 'Asia/Beirut')::date, date '${TWO_A_DAY}')::timestamp + interval '365 days', interval '1 day') d) c
       WHERE s > now() AND NOT EXISTS (SELECT 1 FROM marketing_posts p WHERE p.slot = s AND p.status IN ('scheduled', 'publishing', 'published')) ORDER BY s LIMIT 1)
-    WHERE id = $1 AND version = $2 AND status = 'review' RETURNING slot`, [id, row.version, await digest({ ...row, targets: null }), who, langOf(row.post) === AR, isLocal(row.post)]);
+    WHERE id = $1 AND version = $2 AND status = 'review' RETURNING slot`, [id, row.version, await digest({ ...row, targets: null }), who, SLOT[langOf(row.post)]]);
   if (!done.length) return 'This post changed. Reload and review it again.';
   await log(env, id, 'approved', who); return '';
 }
@@ -102,18 +101,17 @@ export async function decline(env, id, who) {
 }
 // Moving an approved post in time keeps the approval (the content is unchanged). `at` is Beirut local time, YYYY-MM-DDTHH:mm.
 export async function reschedule(env, id, version, at, who) {
-  const cur = await one(env, id);
   if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$/.test(at || '')) return 'Choose a date and time.';
   let r;
   try {
     r = await sql(env, `UPDATE marketing_posts SET slot = $3::timestamp AT TIME ZONE 'Asia/Beirut', dry_run_at = NULL, ${KEEP}, updated_at = now()
-      WHERE id = $1 AND version = $2 AND status = 'scheduled' AND $3::timestamp AT TIME ZONE 'Asia/Beirut' > now() AND ($5::boolean OR (($3::timestamp::date - date '${EPOCH}') % 2 = 0) = $4::boolean) RETURNING id`, [id, version, at, langOf(cur?.post) === AR, isLocal(cur?.post)]);
+      WHERE id = $1 AND version = $2 AND status = 'scheduled' AND $3::timestamp AT TIME ZONE 'Asia/Beirut' > now() RETURNING id`, [id, version, at]);
   } catch (e) {
     if (e.message.includes('marketing_slot')) return 'Another post already has that time.';
     if (/out of range/.test(e.message)) return 'That date does not exist.';
     throw e;
   }
-  if (!r.length) return `Choose a future ${LANG_NAME[langOf(cur?.post)]} day (the languages alternate daily). If it is one, this post changed: reload first.`;
+  if (!r.length) return 'Choose a future time. If it is one, this post changed: reload first.';
   await log(env, id, 'rescheduled', `${at} ${who}`); return '';
 }
 // After a failed publish: back to review with the video kept. Needs a new approval.
@@ -230,7 +228,7 @@ export async function relook(env, look, drafts = []) {
   }
   if (changed) await setSetting(env, 'look', look);
 }
-export const queue = (env) => sql(env, "SELECT id, version, post FROM marketing_posts WHERE status = 'rendering' AND (auto_day IS NULL OR now() < (auto_day + time '19:00') AT TIME ZONE 'Asia/Beirut') ORDER BY created_at, id LIMIT 10");
+export const queue = (env) => sql(env, `SELECT id, version, post FROM marketing_posts WHERE status = 'rendering' AND (auto_day IS NULL OR now() < (auto_day + CASE WHEN auto_day >= date '${TWO_A_DAY}' THEN time '${SLOT.en}' ELSE time '19:00' END) AT TIME ZONE 'Asia/Beirut') ORDER BY created_at, id LIMIT 10`);
 export async function putChunk(env, id, version, n, bytes) {
   if (!bytes.length || bytes.length > CHUNK || !(n >= 0 && n < 40)) return 'Bad chunk';
   let s = ''; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));

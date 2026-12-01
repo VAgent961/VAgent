@@ -8,7 +8,7 @@ const run = (s, state = {}) => decide(clock(at(s)), state, at(s));
 assert.equal(run('2026-12-01T05:59'), 'early');
 for (const d of ['11-28', '11-29', '11-30', '12-01', '12-02', '12-03', '12-04']) assert.equal(run(`2026-${d}T06:00`), 'generate', d);
 assert.deepEqual(['11-27', '11-28', '11-29', '11-30', '12-01', '12-31'].map((d) => langFor(`2026-${d}`)), ['en', AR, 'en', AR, 'en', 'en']);
-assert.equal(langFor('2027-01-01'), AR); assert.equal(langFor('2027-03-28') === langFor('2027-03-29'), false); // over the clock change
+assert.equal(langFor('2027-01-01'), 'en'); // English every day from 2 Dec
 assert.equal(clock(new Date('2026-11-28T22:30:00Z')).lang, 'en'); // already Sunday in Beirut
 assert.equal(clock(new Date('2026-07-07T03:00:00Z')).time, '06:00'); // summer time
 const closed = at('2026-12-01T09:00').toISOString();
@@ -17,6 +17,7 @@ assert.equal(run('2026-12-01T11:00', { closed }), 'generate');
 assert.equal(run('2026-12-01T11:00', { pending: true }), 'pending');
 assert.equal(run('2026-12-01T11:00', { approved: true, closed }), 'approved');
 assert.equal(run('2026-12-01T19:00', { closed }), 'cutoff');
+assert.equal(run('2026-12-02T13:29'), 'generate'); assert.equal(run('2026-12-02T13:30'), 'cutoff'); assert.equal(langFor('2026-12-03'), 'en');
 const dir = new URL('../tools/marketing-render/posts/', import.meta.url);
 const posts = readdirSync(dir).map((f) => JSON.parse(readFileSync(new URL(f, dir)))).filter((p) => p.lang !== 'ar-LB'); // English drafts: the base of the fixtures
 const { BEATS, CHAT_BY } = await import('../functions/_scenario.js'), base = posts[0];

@@ -57,10 +57,12 @@ def fact_check(r):
         bad.append("the caption needs the follow line (see template.json)")
     if len(spoken(r).split()) > CFG["credits"]["max_words"]:
         bad.append(f"script is {len(spoken(r).split())} spoken words, limit {CFG['credits']['max_words']} (keeps a take near 0.6 credits)")
-    if "ad" in r:  # the animated ad: plain everyday words everywhere, and the follow ask on the end card too
-        screen = json.dumps(r["ad"], ensure_ascii=False) + " " + words + " " + spoken(r)
+    if not r.get("preview_only"):  # plain everyday words everywhere
+        cards = [{**l.get("scene", {}), "chat": (l.get("scene", {}).get("chat") or ["", ""])[1]} for l in r["lines"]]  # chat[0] is who types, not shown
+        screen = json.dumps([r.get("ad"), cards], ensure_ascii=False) + " " + words + " " + spoken(r)
         plain = re.sub(r"V ?Agent|ڤي إيجنت", " ", screen).replace("_", " ")
         bad += [f"tech jargon: {w}" for w in sorted(set(re.findall(JARGON, plain, re.I)))]
+    if "ad" in r:  # the animated ad: the follow ask on the end card too
         end = r["ad"]["beats"][-1]
         if end["kind"] != "end" or not follow_ask(f"{end.get('follow', '')} {end.get('why', '')}"): bad.append("the ad must close on an end card with the follow ask")
     for n, line in enumerate(r["lines"], 1):

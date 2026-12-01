@@ -1,0 +1,66 @@
+{
+ "id": "night-questions-01",
+ "topic": "questions arriving at night",
+ "title": "سؤال بالليل",
+ "lines": [
+  {
+   "text": "زبونك سأل بالليل، ومين بدو يرد؟",
+   "kind": "hook",
+   "scene": {
+    "title": "سؤال بالليل",
+    "shot": "hook",
+    "items": [
+     "في منو هيدا؟",
+     "حدا هون؟"
+    ]
+   }
+  },
+  {
+   "text": "V Agent بيردّ عليه من لستة أغراضك.",
+   "evidence": [
+    "www/index.html",
+    "Customer agents that answer from your own catalog"
+   ],
+   "scene": {
+    "title": "الجواب جاهز",
+    "shot": "phone",
+    "items": [
+     "انبعت الردّ"
+    ],
+    "chat": [
+     "agent",
+     "أكيد، موجود عنّا."
+    ]
+   }
+  },
+  {
+   "text": "وإذا بدو يطلب، بياخد الطلب.",
+   "evidence": [
+    "www/index.html",
+    "take bookings or orders"
+   ],
+   "scene": {
+    "title": "الطلب وصل",
+    "shot": "list",
+    "items": [
+     "طلبية جديدة",
+     "قطعتين"
+    ]
+   }
+  },
+  {
+   "text": "Comment DEMO، وتابعونا لأنو مننشر ومنشارك كل شي هون.",
+   "kind": "cta",
+   "scene": {
+    "title": "Comment DEMO",
+    "shot": "cta",
+    "items": [
+     "Comment DEMO"
+    ],
+    "end": true
+   }
+  }
+ ],
+ "caption": "سؤال بالليل وما حدا رد؟\nV Agent بيردّ على زباينك وبياخد الطلب.\nComment DEMO.\nتابعونا لأنو مننشر ومنشارك كل شي هون.\n\n#VAgent #لبنان #شغل",
+ "keyword": "DEMO"
+}

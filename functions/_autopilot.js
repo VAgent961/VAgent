@@ -1,10 +1,10 @@
 // Autopilot (Instagram only). Every day, Beirut: from 06:00 write one fresh reel so it waits for approval by 08:00.
 // A declined (or failed-to-render) one is replaced 2 hours later, until a post holds today's slot or it is 19:00.
-// The language alternates by calendar day (langFor): 28 Nov 2026 is Lebanese Arabic, the next day English. It only queues a draft for rendering; approving and publishing stay with the owner and _publish.js.
+// From 2 Dec 2026 it writes one English reel a day (cutoff and slot 13:30); the 19:00 Arabic one comes from the Mac. It only queues a draft for rendering; approving and publishing stay with the owner and _publish.js.
 import { sql } from './_lib.js';
 import { think, parseJSON } from './_brain.js';
 import { lint, log, repeats, setting, SHOTS } from './_marketing.js';
-import { langFor, langOf, AR } from './_lang.js';
+import { langFor, langOf, AR, TWO_A_DAY, SLOT, FOLLOW_SAY, FOLLOW_CAPTION } from './_lang.js';
 import * as ig from './_instagram.js';
 import { STORY, SEEDS, sceneError, stage, tags } from './_scenario.js';
 
@@ -14,8 +14,9 @@ export function clock(now = new Date()) {
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}`, lang: langFor(`${p.year}-${p.month}-${p.day}`) };
 }
 // state: {approved, pending, closed: time of today's latest decline or failed render}. pending and closed count today's language only.
+export const cutoff = (date) => (date >= TWO_A_DAY ? SLOT.en : CUTOFF);
 export function decide(c, state, now = new Date()) {
-  if (c.time >= CUTOFF) return 'cutoff';
+  if (c.time >= cutoff(c.date)) return 'cutoff';
   if (c.time < PREP) return 'early';
   if (state.approved) return 'approved';
   if (state.pending) return 'pending';
@@ -24,7 +25,7 @@ export function decide(c, state, now = new Date()) {
 }
 
 const today = async (env, date) => (await sql(env, `SELECT
-  EXISTS (SELECT 1 FROM marketing_posts WHERE (slot AT TIME ZONE 'Asia/Beirut')::date = $1::date AND (status IN ('scheduled', 'publishing', 'published') OR (status = 'failed' AND video_sha IS NOT NULL))) AS approved,
+  EXISTS (SELECT 1 FROM marketing_posts WHERE (slot AT TIME ZONE 'Asia/Beirut')::date = $1::date AND ($1::date < date '${TWO_A_DAY}' OR coalesce(post->>'lang', 'en') = $2) AND (status IN ('scheduled', 'publishing', 'published') OR (status = 'failed' AND video_sha IS NOT NULL))) AS approved,
   EXISTS (SELECT 1 FROM marketing_posts WHERE auto_day = $1::date AND coalesce(post->>'lang', 'en') = $2 AND status IN ('rendering', 'review')) AS pending,
   (SELECT max(updated_at) FROM marketing_posts WHERE (updated_at AT TIME ZONE 'Asia/Beirut')::date = $1::date AND coalesce(post->>'lang', 'en') = $2 AND (status = 'declined' OR (auto_day = $1::date AND status = 'failed' AND video_sha IS NULL))) AS closed`, [date, langFor(date)]))[0] || {};
 
@@ -105,6 +106,14 @@ ${STORY}
 Short spoken sentences with everyday words, one or two per scene. The line is read aloud by a voice engine: no symbols, emoji, web addresses or unexplained abbreviations. A title is 2 to 5 words and adds to the spoken line instead of repeating it. Items are 1 to 4 words each (Claude may be named; never claim it acts without approval) (hook: exactly 2); an approve scene's first item is the drafted message, under 80 characters.
 The "say" lines total 70 to 85 words. Scene 1: a title of at most 3 short words (18 characters), a say of at most 9 words. Scene 7: title "Comment <KEYWORD>". The caption is 2 to 4 sentences, starts with the first line and says "Comment <KEYWORD>".`;
 
+// Plain words only, English drafts: nothing on screen or in the voice may sound technical.
+const JARGON = /\b(AI|A\.I\.|agents?|automat\w*|workflows?|bots?|chatbots?|API|CRM)\b/i;
+const PLAIN = `
+PLAIN WORDS (overrides the above): simple everyday English. In "say", "title", "items", chat text, "caption" and hashtags never write AI, agent, automation, workflow, bot, API or CRM; call the helper Claude or "your helper". The follow line is added for you: do not write it.`;
+export const jargon = (p) => [...p.scenes.flatMap((s) => [s.say, s.title, ...(s.items || []), s.chat?.[1] || '']), p.caption, ...(p.hashtags || [])].join(' \n ').replace(/V ?Agent/gi, '').match(JARGON)?.[0] || '';
+// Every English reel closes with the follow ask, in the voice and in the caption.
+export const withFollow = (p) => ({ ...p, scenes: p.scenes.map((s, i) => (i === p.scenes.length - 1 ? { ...s, say: `${String(s.say).replace(/[.!\s]*$/, '.')} ${FOLLOW_SAY}` } : s)), caption: `${String(p.caption).trim()}\n${FOLLOW_CAPTION}` });
+
 const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 // Added to the English rules above on Lebanese Arabic days.
 const LEBANESE = `
@@ -130,12 +139,14 @@ export async function write(env, used, id, lang = 'en') {
   for (let i = 0; i < 5 && Date.now() < until; i++) {
     const ask = `Start from this situation unless it is already used: ${SEEDS[(used.length + i) % SEEDS.length]}.\n\nTopics already taken, in English or Arabic: ${keys}\n\nAlready used (choose a clearly different problem, keyword and opening line):\n${list}${why ? `\n\nRejected just now:\n${rejected.join('\n')}\nYour last answer was rejected: ${why}. Write a corrected or entirely different one.` : ''}`;
     let j;
-    try { j = parseJSON(await think(env, SYSTEM + TOPIC + (lang === AR ? LEBANESE : ''), ask)); } catch (e) { why = e.message; continue; } // a slow or busy answer costs one try
+    try { j = parseJSON(await think(env, SYSTEM + TOPIC + (lang === AR ? LEBANESE : PLAIN), ask)); } catch (e) { why = e.message; continue; } // a slow or busy answer costs one try
     if (!j || !Array.isArray(j.scenes)) { why = 'the reply was not complete JSON: answer minified and shorter'; continue; }
     const scenes = stage(j.scenes).map((s, n) => ({ say: s.say, title: s.title, shot: s.shot, ...(Array.isArray(s.chat) ? { chat: [s.chat[0], s.chat[1]] } : {}), mood: s.mood === 'think' ? 'think' : 'talk', ...(Array.isArray(s.items) && s.items.length ? { items: s.items.slice(0, 4) } : {}), ...(n === j.scenes.length - 1 ? { end: true } : {}) }));
     const post = { id, lang, topic: j.topic && { key: slug(j.topic.key), summary: String(j.topic.summary || '').slice(0, 300) }, keyword: j.keyword, info: j.info, direction: { world: `auto-${id}`, concept: String(j.concept || scenes[0]?.title || id).slice(0, 200) }, scenes, caption: j.caption, hashtags: tags(j.hashtags) };
-    why = judge(post, used, lang) || await sameTopic(env, post, used);
-    if (!why) return post;
+    const word = lang === AR ? '' : jargon(post);
+    const done = lang === AR ? post : withFollow(post);
+    why = (word && `Plain words only: remove "${word}"`) || judge(post, used, lang) || lint(done) || await sameTopic(env, post, used);
+    if (!why) return done;
     if (post.info?.title) rejected.push(`- ${post.keyword} | ${post.info.title}`);
   }
   throw new Error('No usable idea: ' + why);
@@ -167,7 +178,7 @@ export async function generate(env, now = new Date(), day = null, still = async 
 export async function autopilot(env, now = new Date()) {
   const c = clock(now);
   // past the cutoff, an automatic video that is still rendering is dropped (a person's edit clears auto_day)
-  if (c.time >= CUTOFF) {
+  if (c.time >= cutoff(c.date)) {
     for (const r of await sql(env, "UPDATE marketing_posts SET status = 'declined', video_sha = NULL, updated_at = now() WHERE status = 'rendering' AND auto_day <= $1::date RETURNING id", [c.date])) await log(env, r.id, 'autopilot_cutoff');
     return 'cutoff';
   }

@@ -1,0 +1,66 @@
+{
+ "id": "closed-shop-01",
+ "topic": "customers asking after closing",
+ "title": "المحل مسكّر",
+ "lines": [
+  {
+   "text": "سكّرت المحل، وبعدن الزباين عم يسألو؟",
+   "kind": "hook",
+   "scene": {
+    "title": "المحل مسكّر",
+    "shot": "hook",
+    "items": [
+     "فاتحين بكرا؟",
+     "في توصاية؟"
+    ]
+   }
+  },
+  {
+   "text": "V Agent بيردّ عليهن من لستة أغراضك.",
+   "evidence": [
+    "www/index.html",
+    "Customer agents that answer from your own catalog"
+   ],
+   "scene": {
+    "title": "في مين يرد",
+    "shot": "phone",
+    "items": [
+     "انبعت الردّ"
+    ],
+    "chat": [
+     "agent",
+     "إي، فيك توصّي."
+    ]
+   }
+  },
+  {
+   "text": "وبتلاقي الطلب أو الحجز ناطرك.",
+   "evidence": [
+    "www/index.html",
+    "take bookings or orders"
+   ],
+   "scene": {
+    "title": "الصبح جاهز",
+    "shot": "list",
+    "items": [
+     "طلبية جديدة",
+     "حجز جديد"
+    ]
+   }
+  },
+  {
+   "text": "Comment DEMO، وتابعونا لأنو مننشر ومنشارك كل شي هون.",
+   "kind": "cta",
+   "scene": {
+    "title": "Comment DEMO",
+    "shot": "cta",
+    "items": [
+     "Comment DEMO"
+    ],
+    "end": true
+   }
+  }
+ ],
+ "caption": "سكّرت وبعدن عم يسألو؟\nV Agent بيردّ وبياخد الطلب أو الحجز.\nComment DEMO.\nتابعونا لأنو مننشر ومنشارك كل شي هون.\n\n#VAgent #لبنان #شغل",
+ "keyword": "DEMO"
+}

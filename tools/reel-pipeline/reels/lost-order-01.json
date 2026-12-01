@@ -1,0 +1,66 @@
+{
+ "id": "lost-order-01",
+ "topic": "orders lost between messages",
+ "title": "طلبية ضاعت",
+ "lines": [
+  {
+   "text": "طلبية ضاعت بين المسجات؟",
+   "kind": "hook",
+   "scene": {
+    "title": "وين الطلبية؟",
+    "shot": "hook",
+    "items": [
+     "بدّي تلاتة",
+     "وين صرتو؟"
+    ]
+   }
+  },
+  {
+   "text": "V Agent بياخد الطلب من الزبون.",
+   "evidence": [
+    "www/index.html",
+    "take bookings or orders"
+   ],
+   "scene": {
+    "title": "الطلب انأخد",
+    "shot": "phone",
+    "items": [
+     "طلبية جديدة"
+    ],
+    "chat": [
+     "agent",
+     "تمام، تلات قطع."
+    ]
+   }
+  },
+  {
+   "text": "وكمان بياخد الحجز، بلا ورق وقلم.",
+   "evidence": [
+    "www/index.html",
+    "take bookings or orders"
+   ],
+   "scene": {
+    "title": "بلا ورقة",
+    "shot": "list",
+    "items": [
+     "طلب: تلات قطع",
+     "حجز: الجمعة"
+    ]
+   }
+  },
+  {
+   "text": "Comment DEMO، وتابعونا لأنو مننشر ومنشارك كل شي هون.",
+   "kind": "cta",
+   "scene": {
+    "title": "Comment DEMO",
+    "shot": "cta",
+    "items": [
+     "Comment DEMO"
+    ],
+    "end": true
+   }
+  }
+ ],
+ "caption": "طلبية ضاعت بين المسجات؟\nV Agent بياخد الطلب أو الحجز من زباينك.\nComment DEMO.\nتابعونا لأنو مننشر ومنشارك كل شي هون.\n\n#VAgent #لبنان #شغل",
+ "keyword": "DEMO"
+}
