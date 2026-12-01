@@ -19,6 +19,7 @@ def timeline(r, made):
     for n, line in enumerate(r["lines"]):
         keep = lambda s: align_tokens(s)
         a, b = keep(line.get("say", line["text"])), keep(line["text"])
+        a = a[:line.get("keep_words", len(a))]  # a recorded line cut short (dialogue.py drops the rest of the audio)
         if len(a) != len(b): raise SystemExit(f"line {n + 1}: caption and spoken text have different word counts")
         said += a; shown += [(n, w.replace("_", " ")) for w in b]
     sync = {}
@@ -130,6 +131,9 @@ def sounds(cues, total, voice):
     return np.clip(out, -1, 1)
 
 def render(r, d, made):
+    if r["ad"].get("style") == "dialogue":
+        from ad import dialogue
+        return dialogue.render(r, d, made)
     lines, starts, total, sync = timeline(r, made)
     beats = r["ad"]["beats"]
     if len(beats) != len(lines): raise SystemExit("ad.beats needs one beat per script line")
@@ -215,7 +219,7 @@ PROBE = """() => { const bad=[], W=1080, vis=el=>{for(let x=el;x&&x!==document.b
  if (hit(stage,host)) bad.push('story overlaps the host');
  if ([...document.fonts].filter(f=>f.status==='loaded').length<2) bad.push('fonts not loaded'); return bad; }"""
 
-def probe(proj, data, sync):
+def probe(proj, data, sync, rules=PROBE):
     from playwright.sync_api import sync_playwright
     bad, checked = {}, 0
     with sync_playwright() as p:
@@ -227,7 +231,7 @@ def probe(proj, data, sync):
         for f in range(0, round(data["total"] * FPS), 5):
             seek(f)
             settled = all(f / FPS - s > .5 for s in data["starts"] if s <= f / FPS) and not any(-.02 < f / FPS - c["at"] < .45 for c in data["cues"])
-            for x in page.evaluate(PROBE):
+            for x in page.evaluate(rules):
                 if settled or "caption" in x or "error" in x: bad.setdefault(x, f"{x} @{f / FPS:.1f}s")
         words = data["words"]
         for k, w in enumerate(words):

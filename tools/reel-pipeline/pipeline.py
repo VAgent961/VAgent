@@ -55,8 +55,9 @@ def fact_check(r):
         bad.append("the closing cta line must ask to follow because we post and share everything here (see template.json)")
     if not follow_ask(r["caption"]):
         bad.append("the caption needs the follow line (see template.json)")
-    if len(spoken(r).split()) > CFG["credits"]["max_words"]:
-        bad.append(f"script is {len(spoken(r).split())} spoken words, limit {CFG['credits']['max_words']} (keeps a take near 0.6 credits)")
+    if len(paid(r).split()) > CFG["credits"]["max_words"]:
+        bad.append(f"Carla says {len(paid(r).split())} words, limit {CFG['credits']['max_words']} (keeps a take near 0.6 credits)")
+    if any(l.get("who", "carla") not in ("carla", "owner") for l in r["lines"]): bad.append("who must be carla or owner")
     if "ad" in r:  # the animated ad: plain everyday words everywhere, and the follow ask on the end card too
         screen = json.dumps(r["ad"], ensure_ascii=False) + " " + words + " " + spoken(r)
         plain = re.sub(r"V ?Agent|ڤي إيجنت", " ", screen).replace("_", " ")
@@ -79,6 +80,10 @@ def fact_check(r):
 def spoken(r):
     return " ".join(l.get("say", l["text"]) for l in r["lines"])
 
+def paid(r):
+    """What Carla (Hamsa, paid) records: her lines only. A dialogue's owner lines are voiced free by ad/dialogue.py."""
+    return " ".join(l.get("say", l["text"]) for l in r["lines"] if l.get("who", "carla") == "carla")
+
 def api_key():
     f = Path.home() / "agent-tools/.hamsa-key"
     return os.environ.get("HAMSA_API_KEY") or (f.read_text().strip() if f.exists() else "")
@@ -87,7 +92,7 @@ def voice(r, d):
     """One Carla request per reel, reused if the script did not change. Returns (wav, seconds) or None."""
     if r.get("take"): d = OUT / r["take"]  # a preview that replays another reel's recording
     wav, said = d / "voice.wav", d / "voice.txt"
-    text = spoken(r)
+    text = paid(r)
     if not (wav.exists() and said.read_text() == text):
         if r.get("preview_only"): sys.exit("preview only: its recording is missing, and a preview never spends credits")
         key = api_key()
@@ -257,7 +262,7 @@ def build(rid, with_voice, next_take=False):
         (HERE / "reels" / f"{rid}.json").write_text(json.dumps(r, ensure_ascii=False, indent=1))
     (d / "caption.txt").write_text(r["caption"])
     state(rid, id=rid, title=r["title"], status="failed_checks" if issues else "preview", voiced=bool(made), style="HyperFrames ad" if "ad" in r else "Instagram (" + r["world"] + ")", pending=[l["next_say"] for l in r["lines"] if "next_say" in l], seconds=round(frames / FPS, 1),
-          facts=facts, issues=issues, sync=sync, estimated_credits=ledger.estimate(spoken(r)), built=ledger.now().isoformat(timespec="seconds"), approved=None, slot=None)
+          facts=facts, issues=issues, sync=sync, estimated_credits=ledger.estimate(paid(r)), built=ledger.now().isoformat(timespec="seconds"), approved=None, slot=None)
     print(rid, state(rid)["style"], f"{frames / FPS:.1f}s", "voiced" if made else "SILENT DRAFT", "issues:", issues or "none")
 
 def approve(rid, again):
@@ -330,8 +335,8 @@ def run_queue():
     if not queued(): return print("queue empty")
     rid = queued()[0]
     r = load(rid)
-    if not (OUT / rid / "voice.txt").exists() or (OUT / rid / "voice.txt").read_text() != spoken(r):
-        try: ledger.check(json.loads(ledger.PATH.read_text()) if ledger.PATH.exists() else {}, rid, ledger.estimate(spoken(r)), ledger.now())
+    if not (OUT / rid / "voice.txt").exists() or (OUT / rid / "voice.txt").read_text() != paid(r):
+        try: ledger.check(json.loads(ledger.PATH.read_text()) if ledger.PATH.exists() else {}, rid, ledger.estimate(paid(r)), ledger.now())
         except ledger.Blocked as e:
             told = OUT / "blocked.txt"; line = f"{ledger.now().date()} {rid}"
             if not told.exists() or told.read_text() != line:  # one alert per reel per day

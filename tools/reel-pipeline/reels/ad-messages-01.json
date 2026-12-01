@@ -1,99 +1,126 @@
 {
  "id": "ad-messages-01",
- "topic": "customer messages answered, orders and bookings",
+ "topic": "dialogue: Carla explains to a busy shop owner how customer messages get answered and bookings taken",
  "title": "رسايل الزباين",
  "lines": [
   {
-   "text": "زبونك بعتلك مسج، وإنت غرقان بالشغل؟",
-   "kind": "hook",
-   "scene": {
-    "title": "زبونك ناطر",
-    "shot": "hook",
-    "items": []
-   }
+   "who": "owner",
+   "text": "كارلا، التلفون ما وقّف، وما لحقت ردّ على حدا!",
+   "kind": "hook"
   },
   {
-   "text": "V Agent بيردّ عليه على طول، تا ما يروح لغيرك.",
+   "who": "carla",
+   "text": "ولا يهمّك، أنا بردّ عنّك.",
+   "evidence": [
+    "www/index.html",
+    "Customer agents that answer from your own catalog"
+   ]
+  },
+  {
+   "who": "owner",
+   "text": "إنتي؟ كيف يعني؟",
+   "kind": "hook"
+  },
+  {
+   "who": "carla",
+   "text": "حدا بيبعتلك: في موعد بكرا؟",
+   "kind": "hook"
+  },
+  {
+   "who": "carla",
+   "text": "بردّ عليه على طول.",
    "evidence": [
     "www/index.html",
     "Customer agents that answer from your own catalog"
    ],
-   "scene": {
-    "title": "ردّ على طول",
-    "shot": "phone",
-    "items": []
-   }
+   "say": "بردّ عليه على طول، من أسعارك وأغراضك.",
+   "keep_words": 4
   },
   {
-   "text": "وبياخد الطلب أو الحجز، وإنت مرتاح.",
+   "who": "owner",
+   "text": "وإذا بدّو يحجز؟",
+   "kind": "hook"
+  },
+  {
+   "who": "carla",
+   "text": "باخدلك الحجز، وبيوصلك مرتّب.",
    "evidence": [
     "www/index.html",
     "take bookings or orders"
-   ],
-   "scene": {
-    "title": "طلبات وحجوزات",
-    "shot": "list",
-    "items": []
-   }
+   ]
   },
   {
+   "who": "owner",
+   "text": "يعني أنا بس بشتغل؟",
+   "kind": "hook"
+  },
+  {
+   "who": "carla",
+   "text": "إيه، وإنت مرتاح.",
+   "kind": "hook"
+  },
+  {
+   "who": "carla",
    "text": "Comment DEMO، وتابعونا لأنو مننشر ومنشارك كل شي هون.",
-   "kind": "cta",
-   "scene": {
-    "title": "Comment DEMO",
-    "shot": "cta",
-    "items": [
-     "Comment DEMO"
-    ],
-    "end": true
-   }
+   "kind": "cta"
   }
  ],
  "ad": {
+  "style": "dialogue",
   "beats": [
    {
-    "kind": "inbox",
-    "title": "زبونك|ناطر",
-    "who": "رسايل الزباين",
-    "msgs": [
-     "مرحبا، في موعد بكرا؟",
-     "بدّي أطلب تنين",
-     "ألو؟ حدا هون؟"
+    "kind": "wide",
+    "mood": "busy"
+   },
+   {
+    "kind": "carla"
+   },
+   {
+    "kind": "owner",
+    "mood": "doubt"
+   },
+   {
+    "kind": "ui",
+    "step": "ask",
+    "who": "زبون جديد",
+    "msg": "مرحبا، في موعد بكرا؟"
+   },
+   {
+    "kind": "ui",
+    "step": "reply",
+    "answer": "أكيد! عنّا 5 أو 6، شو بيناسبك؟",
+    "stamp": "ردّت كارلا"
+   },
+   {
+    "kind": "owner",
+    "mood": "doubt"
+   },
+   {
+    "kind": "ui",
+    "step": "book",
+    "msg": "الساعة 5 منيحة",
+    "card": [
+     "حجز جديد",
+     "بكرا الساعة 5"
     ]
    },
    {
-    "kind": "reply",
-    "title": "ردّ|على طول",
-    "who": "V Agent",
-    "ask": "في موعد بكرا؟",
-    "answer": "أكيد! أي ساعة بتحب؟",
-    "stamp": "انبعت الردّ"
+    "kind": "owner",
+    "mood": "happy"
    },
    {
-    "kind": "organize",
-    "title": "كل شي|مرتّب",
-    "cards": [
-     [
-      "حجز جديد",
-      "بكرا الساعة 5"
-     ],
-     [
-      "طلبية جديدة",
-      "قطعتين"
-     ]
-    ],
-    "happy": "وإنت مرتاح"
+    "kind": "carla",
+    "mood": "happy"
    },
    {
     "kind": "end",
-    "title": "جرّبه|بنفسك",
     "box": "اكتبوا بالتعليقات",
     "follow": "تابعونا",
     "why": "لأنو مننشر ومنشارك كل شي هون"
    }
   ]
  },
- "caption": "زبونك عم يبعتلك وإنت ملبّك؟\nV Agent بيردّ عليه، وبياخد الطلب أو الحجز عنّك.\nComment DEMO.\nتابعونا لأنو مننشر ومنشارك كل شي هون.\n\n#VAgent #لبنان #شغل #محلات",
+ "caption": "التلفون ما عم يوقف وإنت غرقان بالشغل؟\nكارلا بتردّ على زباينك، وبتاخدلك الحجز أو الطلب، وإنت مرتاح.\nComment DEMO.\nتابعونا لأنو مننشر ومنشارك كل شي هون.\n\n#VAgent #لبنان #شغل #محلات",
  "keyword": "DEMO",
  "world": "paper-desk"
 }

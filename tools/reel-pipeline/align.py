@@ -13,7 +13,8 @@ def speech(wav):
     pcm = np.frombuffer(subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(wav), "-f", "f32le", "-ac", "1", "-ar", "16000", "-"], capture_output=True, check=True).stdout, np.float32)
     loud = np.flatnonzero(np.abs(pcm) > .012)
     cuts = np.flatnonzero(np.diff(loud) > 1920)
-    return pcm, [[float(loud[a] / 16000), float(loud[b] / 16000)] for a, b in zip([0, *(cuts + 1)], [*cuts, len(loud) - 1])]
+    runs = [[float(loud[a] / 16000), float(loud[b] / 16000)] for a, b in zip([0, *(cuts + 1)], [*cuts, len(loud) - 1])]
+    return pcm, [r for r in runs if r[1] - r[0] >= .04] or runs  # a lone click is not speech
 
 def words(wav, tokens):
     """[{w, t, end}] for the spoken tokens (a token may hold several words joined by "_"), and the share of letters heard."""
