@@ -69,7 +69,7 @@ assert.equal(row.status, 'published'); assert.equal(row.video_sha, null); assert
 assert.equal(calls.slice(before).filter((c) => c.path.endsWith('/media_publish')).length, 1);
 // a refused media_publish keeps Meta's ids, and the next try creates a new container
 publishDown = true; await fresh(); const f0 = calls.length;
-await pub.publishNow(env, 'p', 1, 'PUBLISH', 'o'); await pub.tick(env, TUE); assert.equal(row.status, 'failed'); assert.match(metaLog[0], /"error_subcode":99,"fbtrace_id":"TRACE1"/);
+await pub.publishNow(env, 'p', 1, 'PUBLISH', 'o'); await pub.tick(env, TUE); assert.equal(row.status, 'failed'); assert.match(metaLog[0], /"error_subcode":2207085,"fbtrace_id":"TRACE1"/);
 await assert.rejects(ig.graph('EAAx', ID + '/media_publish', {}, 'POST'), (e) => /not a video problem/.test(e.message) && e.meta.code === 1 && /"fbtrace_id":"TRACE1"/.test(e.meta.raw) && e.meta.error_subcode === 2207085 && e.meta.fbtrace_id === 'TRACE1');
 assert.equal(calls.slice(f0).filter((c) => c.path === 'C1').length, 2); // the FINISHED poll, then the re-check after the refusal
 publishDown = false; Object.assign(row, { status: 'scheduled', pub: {} });
