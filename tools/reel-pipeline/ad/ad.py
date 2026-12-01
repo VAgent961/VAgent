@@ -222,7 +222,7 @@ def export(video):
     out = video.with_name("export.mp4")
     silence = [] if heard else ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), *silence, "-map", "0:v:0", "-map", "0:a:0" if heard else "1:a:0",
-                    "-vf", "scale=1080:1920,format=yuv420p", "-r", str(FPS), "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
+                    "-vf", "scale=1080:1920,format=yuv420p", "-r", str(FPS), "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-profile:v", "high", "-level:v", "4.0", "-refs", "4", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
                     "-shortest", "-movflags", "+faststart", str(out)], check=True)
     out.replace(video)
 

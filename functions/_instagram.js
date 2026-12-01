@@ -25,11 +25,12 @@ export function explain(e = {}, status, fb = false) {
 export async function graph(token, path, params = {}, method = 'GET', base = isFacebook(token) ? FB : GRAPH) {
   const q = new URLSearchParams({ ...params, access_token: token });
   const r = await fetch(`${base}/${path}${method === 'GET' ? '?' + q : ''}`, method === 'GET' ? {} : { method, body: q });
-  const j = await r.json().catch(() => ({}));
+  const text = await r.text(), j = (() => { try { return JSON.parse(text); } catch { return {}; } })();
   if (!r.ok || j.error) {
     const e = j.error || {}, err = new Error(explain(j.error, r.status, base.includes('facebook'))); err.code = e.code;
     // Meta's full answer, ids first (never the token): the publisher keeps it in marketing_events
-    err.meta = { status: r.status, code: e.code, error_subcode: e.error_subcode, fbtrace_id: e.fbtrace_id, type: e.type, is_transient: e.is_transient, call: `${method} ${path}`, message: e.message, error_user_title: e.error_user_title, error_user_msg: e.error_user_msg, error_data: e.error_data };
+    err.meta = { status: r.status, code: e.code, error_subcode: e.error_subcode, fbtrace_id: e.fbtrace_id, type: e.type, is_transient: e.is_transient, call: `${method} ${path}`, message: e.message, error_user_title: e.error_user_title, error_user_msg: e.error_user_msg, error_data: e.error_data,
+      raw: text.split(token).join('***').slice(0, 3000) };
     console.error('meta_error', JSON.stringify(err.meta)); throw err;
   }
   return j;

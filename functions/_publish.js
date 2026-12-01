@@ -54,6 +54,7 @@ async function start(env, row) {
 async function poll(env, row, s, old) {
   const access = await ig.token(env);
   const { status_code: code, status } = await ig.graph(access, s.ref, { fields: 'status_code,status' });
+  if (code === 'ERROR' || code === 'EXPIRED') await log(env, row.id, 'instagram_container_status', `${s.ref} ${code} ${status || ''}`);
   if (code === 'ERROR' || code === 'EXPIRED') return failOn(env, row.id, `Instagram could not process the video (${code}). Check that the public video link works. ${status || ''}`);
   if (code === 'PUBLISHED') return doneOn(env, row.id, s.ref);
   if (code !== 'FINISHED') return old ? failOn(env, row.id, 'Instagram processing timed out') : null;
@@ -62,7 +63,13 @@ async function poll(env, row, s, old) {
   const claim = await sql(env, "UPDATE marketing_posts SET publish_started_at = now(), pub = jsonb_set(pub, '{instagram,state}', '\"publishing\"') WHERE id = $1 AND status = 'publishing' AND pub->'instagram'->>'state' = 'processing' RETURNING id", [row.id]);
   if (!claim.length) return null;
   try { const m = await ig.graph(access, (await ig.user(env)).id + '/media_publish', { creation_id: s.ref }, 'POST'); await doneOn(env, row.id, m.id); }
-  catch (e) { await failOn(env, row.id, 'Unclear result, check Instagram before retrying: ' + e.message, e); }
+  catch (e) {
+    // Meta can refuse the answer after the post went out: ask the container before calling it failed
+    const after = await ig.graph(access, s.ref, { fields: 'status_code,status' }).catch(() => ({}));
+    await log(env, row.id, 'instagram_container_status', `${s.ref} after refused publish: ${after.status_code || 'unknown'} ${after.status || ''}`);
+    if (after.status_code === 'PUBLISHED') return doneOn(env, row.id, s.ref);
+    await failOn(env, row.id, 'Unclear result, check Instagram before retrying: ' + e.message, e);
+  }
 }
 
 async function simulate(env, row) {
@@ -128,7 +135,7 @@ export async function tick(env, now = new Date()) {
   for (const row of await sql(env, "SELECT * FROM marketing_posts WHERE status = 'publishing'")) {
     const s = row.pub.instagram, age = Date.now() - Date.parse(s?.at || row.updated_at);
     if (s?.state === 'processing') {
-      try { await poll(env, row, s, age > 36e5); } catch (e) { if (age > 36e5) await failOn(env, row.id, e.message, e); }
+      try { await poll(env, row, s, age > 36e5); } catch (e) { if (age > 36e5) await failOn(env, row.id, e.message, e); else if (e.meta) await log(env, row.id, 'instagram_meta_error', JSON.stringify(e.meta)); }
     } else if ((!s || ['starting', 'publishing'].includes(s.state)) && age > 6e5) await failOn(env, row.id, 'Unclear result: check Instagram before retrying');
     const end = await settle(env, row.id); if (end) out.push({ id: row.id, result: end });
   }

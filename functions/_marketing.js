@@ -68,7 +68,7 @@ export async function digest(row) {
   const raw = new TextEncoder().encode(JSON.stringify([row.id, row.version, row.post, row.video_sha, ...(row.targets ? [row.targets] : [])]));
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', raw))].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
-export const log = (env, id, event, detail = '') => sql(env, 'INSERT INTO marketing_events (post_id, event, detail) VALUES ($1, $2, $3)', [id, event, String(detail).slice(0, event === 'instagram_meta_error' ? 2000 : 300)]);
+export const log = (env, id, event, detail = '') => sql(env, 'INSERT INTO marketing_events (post_id, event, detail) VALUES ($1, $2, $3)', [id, event, String(detail).slice(0, event === 'instagram_meta_error' ? 5000 : 300)]);
 export const dropMedia = (env, id) => sql(env, 'DELETE FROM marketing_media WHERE post_id = $1', [id]);
 // Safety net for a delete that was interrupted: a closed post never keeps video.
 export const sweepMedia = (env) => sql(env, "DELETE FROM marketing_media WHERE post_id IN (SELECT id FROM marketing_posts WHERE status IN ('published', 'declined'))");
