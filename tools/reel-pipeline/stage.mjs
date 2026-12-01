@@ -21,7 +21,7 @@ const post = {
   topic: { key: id, summary: reel.topic.replace(/[^\x20-\x7e]/g, '') },
   info: { title: reel.title, summary: 'V Agent بيردّ على زباينك وبياخد الطلب أو الحجز.' },
   direction: { world: `local-${final ? '' : 'preview-'}${id}`.slice(0, 41), concept: (final ? `Claude Pet animated ad: ${reel.topic}` : why).slice(0, 200) },
-  scenes: reel.lines.map((l, i) => ({ say: l.text, title: (reel.ad?.beats[i]?.title || l.scene?.title || (l.who === 'owner' ? 'صاحب المحل' : 'كارلا')).replaceAll('|', ' '), shot: l.scene?.shot || ({ ui: 'phone', end: 'cta' })[reel.ad?.beats[i]?.kind] || 'hook' })),  // dialogue shots in the queue's own words
+  scenes: reel.lines.map((l, i) => ({ say: l.text, title: (reel.ad?.beats[i]?.title || l.scene.title).replaceAll('|', ' '), shot: l.scene.shot })),
   caption: captionLines.filter((l) => !l.startsWith('#')).join('\n').trim(),
   hashtags: captionLines.filter((l) => l.startsWith('#')).join(' ').split(/\s+/).filter(Boolean),
 };
