@@ -95,7 +95,7 @@ def beat_html(i, b):
         body = f'''<div class="chat"><div class="bar"><i></i><span>{e(b["who"])}</span></div><div class="msg in" id="{p}ask">{e(b["ask"])}</div>
 <div class="msg out typing" id="{p}dots"><u></u><u></u><u></u></div><div class="msg out" id="{p}ans">{e(b["answer"])}</div>
 <div class="stamp" id="{p}ok">{CHECK}<span>{e(b["stamp"])}</span></div></div>'''
-        cue(f"#{p}ask", .05, "left", "pop"); cue(f"#{p}dots", .45, "dots"); cue(f"#{p}ans", 1.15, "right", "send"); cue(f"#{p}ok", 1.7, "pop", "chime")
+        cue(f"#{p}ask", .05, "left", "pop"); cue(f"#{p}dots", .45, "dots"); cue(f"#{p}ans", 1.15, "pop", "send"); cue(f"#{p}ok", 1.7, "pop", "chime")
     elif k == "organize":
         body = '<div class="board">'
         for n, (tag, what) in enumerate(b["cards"]):

@@ -8,6 +8,7 @@ import * as ig from './_instagram.js';
 import { asksFor } from './_lang.js';
 import { remindTikTok, confirmPublished, notifyWaiting } from './_telegram.js';
 import { autopilot } from './_autopilot.js';
+import { watchdog } from './_watchdog.js';
 
 export const connected = async (env) => !!(await setting(env, 'ig_token'));
 export const dryRun = async (env) => (await setting(env, 'dry_run')) !== 'off';
@@ -160,6 +161,7 @@ export async function tick(env, now = new Date()) {
   await notifyWaiting(env, live);
   // 4) write or replace today's reel when the schedule asks for it
   const auto = await autopilot(env, now);
+  await watchdog(env, now); // 10:00 / 10:30 check of today's reels, then queued alerts
   // 5) from 16:00: remind the owner to post today's video on TikTok while it still exists
   await remindTikTok(env, now, live, captionFor);
   await sweepMedia(env);

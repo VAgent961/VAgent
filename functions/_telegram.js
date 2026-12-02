@@ -78,6 +78,20 @@ export async function confirmPublished(env, row) {
     await log(env, row.id, why ? 'telegram_failed' : 'telegram_published', why);
   } catch { /* ignore */ }
 }
+// Outbox for alerts from the Mac and the watchdog (no git involved): queued in the database, sent by the next tick.
+export const queueNote = (env, text) => sql(env, 'INSERT INTO marketing_settings (k, v) VALUES ($1, $2)', [`outbox:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`, String(text).slice(0, 4000)]);
+export async function flushOutbox(env) {
+  try {
+    if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
+    for (const { k } of await sql(env, "SELECT k FROM marketing_settings WHERE k LIKE 'outbox:%' ORDER BY k LIMIT 5")) {
+      const [row] = await sql(env, 'DELETE FROM marketing_settings WHERE k = $1 RETURNING v', [k]); // claim: sent once
+      if (!row) continue;
+      const why = await sendNote(env, row.v);
+      if (why) await sql(env, 'INSERT INTO marketing_settings (k, v) VALUES ($1, $2) ON CONFLICT (k) DO NOTHING', [k, row.v]);
+      await log(env, '-', why ? 'telegram_failed' : 'telegram_note', why);
+    }
+  } catch { /* ignore */ }
+}
 // The bot's public @name, to tell the owner which chat to open ('' if it cannot be read).
 export const botName = (env) => fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getMe`, { signal: AbortSignal.timeout(5000) }).then((r) => r.json()).then((j) => j.result?.username || '').catch(() => '');
 // A plain note from the voice test workflow to the owner's chat. Returns an error text, or ''.

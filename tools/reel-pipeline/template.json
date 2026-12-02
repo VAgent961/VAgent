@@ -53,33 +53,33 @@
   "beats": [
    {
     "kind": "inbox",
-    "title": "<two|words>",
+    "title": "سؤال|بالليل",
     "who": "رسايل الزباين",
     "msgs": [
-     "مرحبا، في موعد بكرا؟",
-     "بدّي أطلب تنين",
-     "ألو؟ حدا هون؟"
+     "مرحبا، حدا هون؟",
+     "عندكن منها بعد؟",
+     "قديش سعرها؟"
     ]
    },
    {
     "kind": "reply",
-    "title": "<two|words>",
+    "title": "الجواب|جاهز",
     "who": "V Agent",
-    "ask": "في موعد بكرا؟",
-    "answer": "أكيد! أي ساعة بتحب؟",
+    "ask": "عندكن منها بعد؟",
+    "answer": "أكيد، موجودة عنّا.",
     "stamp": "انبعت الردّ"
    },
    {
     "kind": "organize",
-    "title": "<two|words>",
+    "title": "الطلب|وصل",
     "cards": [
-     [
-      "حجز جديد",
-      "بكرا الساعة 5"
-     ],
      [
       "طلبية جديدة",
       "قطعتين"
+     ],
+     [
+      "وصلت",
+      "بالليل"
      ]
     ],
     "happy": "وإنت مرتاح"
@@ -95,5 +95,6 @@
  },
  "caption": "<the problem, as a question>\n<one plain factual sentence>\nComment DEMO.\nتابعونا لأنو مننشر ومنشارك كل شي هون.\n\n#VAgent #لبنان #شغل",
  "keyword": "DEMO",
- "world": "paper-desk"
+ "world": "paper-desk",
+ "hyperframes": true
 }

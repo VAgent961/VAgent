@@ -7,10 +7,12 @@
   pipeline.py schedule              4. gives approved reels the next post slot (hand-off file only)
   pipeline.py queue <id> | run-queue   wait for the credit guard, then voice, build, stage and alert (daily job)
   pipeline.py stage <id>            put a built reel on city.vagent.online/marketing for approval (never approves)
+  pipeline.py watchdog                10:00 check: today's reel staged, else one retry + alert
   pipeline.py status | site | notify "text"
 """
 import html, json, math, os, re, shutil, subprocess, sys, urllib.error, urllib.request, wave
-import http.client, time
+import fcntl, http.client, time
+from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
 import align, ledger
@@ -86,45 +88,72 @@ def api_key():
     f = Path.home() / "agent-tools/.hamsa-key"
     return os.environ.get("HAMSA_API_KEY") or (f.read_text().strip() if f.exists() else "")
 
-def download(link, tries=5):
-    for n in range(tries):  # the file host sometimes cuts the stream; refetching costs nothing
-        try: return urllib.request.urlopen(urllib.request.Request(link, headers={"User-Agent": "reel-pipeline"}), timeout=120).read()  # no key sent to the file host
-        except (OSError, http.client.HTTPException):
-            if n == tries - 1: raise
+def audio_seconds(f):
+    """Duration of a file that decodes cleanly from start to end, else raises."""
+    if subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", str(f), "-f", "null", "-"], capture_output=True, text=True).stderr.strip(): raise ValueError("audio does not decode cleanly")
+    return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)], capture_output=True, text=True, check=True).stdout)
+
+def download(job, wav, tries=5):
+    """Fetches the recording Hamsa already made (free) until it is whole; wav appears only after it passed the checks."""
+    raw, part = wav.with_name("voice.src"), wav.with_name("voice.part.wav")
+    # Hamsa charges per second, so its cost gives the real length; without it, nobody speaks over 5 words a second
+    least = job["totalCost"] / CFG["credits"]["per_minute"] * 60 * .97 - .3 if job.get("totalCost") else len(job["text"].split()) / 5
+    for n in range(tries):
+        try:
+            raw.write_bytes(urllib.request.urlopen(urllib.request.Request(job["link"], headers={"User-Agent": "reel-pipeline"}), timeout=120).read())  # no key sent to the file host
+            got = audio_seconds(raw)
+            if got < least: raise ValueError(f"audio is cut: {got:.1f}s, expected about {least:.1f}s or more")
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-c:a", "pcm_s16le", str(part)], check=True)
+            part.replace(wav); return
+        except (OSError, ValueError, http.client.HTTPException, subprocess.CalledProcessError) as x:
+            if n == tries - 1: sys.exit(f"download failed {tries} times ({x}). Recording {job['id']} is kept: the next run fetches it again, no new credits")
             time.sleep(3 * (n + 1))
+
+def saved(text, d):
+    """The recording already synthesized for exactly this script, if any."""
+    try: job = json.loads((d / "job.json").read_text())
+    except (OSError, ValueError): return None
+    return job if job.get("text") == text and job.get("link") else None
+
+def have_voice(text, d):
+    return (d / "voice.wav").exists() and (d / "voice.txt").exists() and (d / "voice.txt").read_text() == text
+
+def synthesize(r, d, text):
+    """One paid Hamsa request. Its id and audio link are on disk before anything else can fail."""
+    key = api_key()
+    if not key: sys.exit("no HAMSA_API_KEY (env or ~/agent-tools/.hamsa-key): nothing was generated or spent")
+    try:
+        entry = ledger.reserve(r["id"], ledger.estimate(text))
+    except ledger.Blocked as e:
+        notify(f"VAgent reels paused: {r['id']} was not voiced. Credit guard: {e}")
+        sys.exit(f"BLOCKED: {e}")
+    v = CFG["voice"]
+    req = urllib.request.Request(v["url"], json.dumps({"voiceId": v["voiceId"], "text": text}).encode(),
+                                 {"Authorization": f"Token {key}", "Content-Type": "application/json", "User-Agent": "reel-pipeline"})
+    try:  # never retried automatically: a retry could be charged twice
+        got = json.load(urllib.request.urlopen(req, timeout=180))["data"]
+    except urllib.error.HTTPError as err:
+        why = err.read()[:300].decode(errors="replace").replace(key, "***")
+        if err.code in (400, 401, 402, 403, 404, 422, 429): ledger.release(entry)  # refused: nothing made
+        sys.exit(f"Hamsa answered {err.code}: {why}")
+    job = {k: got.get(k) for k in ("id", "status", "totalCost", "ttsVoiceId", "createdAt")}
+    job.update(text=text, entry=entry, link=(got.get("jobResponse") or {}).get("ttsMediaFile") or got.get("mediaUrl"))
+    (d / "job.json").write_text(json.dumps(job, ensure_ascii=False))
+    ledger.recorded(entry, job["id"], job["totalCost"])
+    if not job["link"]: sys.exit(f"no audio link (job {job['id']}, {job['status']}); the reserved credits stay counted")
+    return job
 
 def voice(r, d):
     """One Carla request per reel, reused if the script did not change. Returns (wav, seconds) or None."""
     if r.get("take"): d = OUT / r["take"]  # a preview that replays another reel's recording
     wav, said = d / "voice.wav", d / "voice.txt"
     text = spoken(r)
-    if not (wav.exists() and said.read_text() == text):
+    if not have_voice(text, d):
         if r.get("preview_only"): sys.exit("preview only: its recording is missing, and a preview never spends credits")
-        key = api_key()
-        if not key: sys.exit("no HAMSA_API_KEY (env or ~/agent-tools/.hamsa-key): nothing was generated or spent")
-        try:
-            entry = ledger.reserve(r["id"], ledger.estimate(text))
-        except ledger.Blocked as e:
-            notify(f"VAgent reels paused: {r['id']} was not voiced. Credit guard: {e}")
-            sys.exit(f"BLOCKED: {e}")
-        v = CFG["voice"]
-        req = urllib.request.Request(v["url"], json.dumps({"voiceId": v["voiceId"], "text": text}).encode(),
-                                     {"Authorization": f"Token {key}", "Content-Type": "application/json", "User-Agent": "reel-pipeline"})
-        try:  # never retried automatically: a retry could be charged twice
-            job = json.load(urllib.request.urlopen(req, timeout=180))["data"]
-        except urllib.error.HTTPError as err:
-            why = err.read()[:300].decode(errors="replace").replace(key, "***")
-            if err.code in (400, 401, 402, 403, 404, 422, 429): ledger.release(entry)  # refused: nothing made
-            sys.exit(f"Hamsa answered {err.code}: {why}")
-        (d / "job.json").write_text(json.dumps({k: job.get(k) for k in ("id", "status", "totalCost", "ttsVoiceId", "createdAt")}))
-        link = (job.get("jobResponse") or {}).get("ttsMediaFile") or job.get("mediaUrl")
-        if not link: sys.exit(f"no audio link (job {job.get('id')}, {job.get('status')}); the reserved credits stay counted")
-        raw = d / "voice.src"
-        (d / "link.txt").write_text(link)  # out/ is gitignored: a cut download can be fetched again without a new take
-        raw.write_bytes(download(link))
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-c:a", "pcm_s16le", str(wav)], check=True)
+        job = saved(text, d) or synthesize(r, d, text)
+        download(job, wav)
         said.write_text(text)
-        with wave.open(str(wav)) as w: ledger.settle(entry, w.getnframes() / w.getframerate(), job.get("totalCost"), job.get("id"))
+        with wave.open(str(wav)) as w: ledger.settle(job["entry"], w.getnframes() / w.getframerate(), job.get("totalCost"), job["id"])
     with wave.open(str(wav)) as w: return wav, w.getnframes() / w.getframerate()
 
 def timings(r, seconds=None):
@@ -303,19 +332,13 @@ def schedule():
             day += timedelta(days=1)
         taken.add(slot); state(s["id"], status="scheduled", slot=slot); print(s["id"], "->", slot, "(hand-off only, not posted)")
 
-def send_note(text):
-    """Telegram alert to the owner: commits only the note file; the GitHub workflow sends it."""
-    note = ROOT / "va-voice-test/round3/note.txt"
-    note.write_text(text.strip() + "\n")
-    git = ["git", "-C", str(ROOT)]
-    subprocess.run([*git, "add", str(note)], check=True)
-    subprocess.run([*git, "commit", "-qm", "chore(reels): telegram note [round3 note]", "--", str(note)], check=True)
-    subprocess.run([*git, "push", "-q"], check=True)
+def hq(*args):
+    return subprocess.run(["node", str(HERE / "hq.mjs"), *args], capture_output=True, text=True, check=True, timeout=60).stdout.strip()
 
 def notify(text):
-    """A failed alert is only logged: it must not stop a build or hide the real error."""
-    try: send_note(text)
-    except Exception as x: print("telegram note not sent:", x)
+    """Telegram alert to the owner through the database outbox (no git). A failure is only logged: it never stops a build."""
+    try: hq("note", text.strip())
+    except Exception as x: print("telegram note not sent:", x, getattr(x, "stderr", ""), "|", text)
 
 # choices are keyed by build, so a re-rendered reel starts undecided
 REVIEW_JS = """
@@ -339,7 +362,9 @@ def save_queue(items):
 
 def queue(rid):
     bad = fact_check(load(rid))[1]
-    if bad or load(rid).get("preview_only"): sys.exit("not queued:\n" + "\n".join(bad or ["preview only"]))
+    r = load(rid)
+    if not (r.get("hyperframes") and len(r.get("ad", {}).get("beats", [])) == len(r["lines"])): bad = bad + ["needs hyperframes: true and one ad beat per line (Claude Pet scene)"]
+    if bad or r.get("preview_only"): sys.exit("not queued:\n" + "\n".join(bad or ["preview only"]))
     if rid not in queued(): save_queue(queued() + [rid])
     print("queued:", ", ".join(queued()))
 
@@ -352,7 +377,7 @@ def run_queue():
     if not queued(): return print("queue empty")
     rid = queued()[0]
     r = load(rid)
-    if not (OUT / rid / "voice.txt").exists() or (OUT / rid / "voice.txt").read_text() != spoken(r):
+    if not (have_voice(spoken(r), OUT / rid) or saved(spoken(r), OUT / rid)):  # a saved recording costs nothing
         try: ledger.check(json.loads(ledger.PATH.read_text()) if ledger.PATH.exists() else {}, rid, ledger.estimate(spoken(r)), ledger.now())
         except ledger.Blocked as e:
             told = OUT / "blocked.txt"; line = f"{ledger.now().date()} {rid}"
@@ -368,6 +393,27 @@ def run_queue():
     stage(rid); save_queue(queued()[1:])
     m = ledger.status(json.loads(ledger.PATH.read_text()), ledger.now())
     notify(f"VAgent reel {rid} is ready to review with Carla's voice: https://city.vagent.online/marketing\nApprove before 19:00 Beirut to post at 19:00 (later = next free day). Nothing publishes without your approval.\nCredits {m['month']}: {m['spent']} used, {m['remaining']} of the {ledger.CFG['monthly_cap']} cap left.")
+
+def watchdog():
+    """10:00 Beirut: today's Lebanese reel must be on /marketing; if not, one retry and an alert (hours before 19:00)."""
+    now = ledger.now()
+    if not "10:00" <= now.strftime("%H:%M") < CFG["post_time"]: return print("watchdog: outside 10:00-19:00")
+    day = str(now.date())
+    if hq("staged", day) == "yes": return print("watchdog:", day, "Lebanese reel is staged")
+    why = ""
+    try: run_queue()
+    except (Exception, SystemExit) as x: why = str(x)[:400]
+    ok = hq("staged", day) == "yes"
+    notify(f"VAgent watchdog: today's Lebanese reel was missing at {now:%H:%M}. " + ("The retry worked: approve it on https://city.vagent.online/marketing before 19:00." if ok else
+           f"The retry did NOT fix it, 19:00 is at risk. {why or 'See ~/Library/Logs/vagent/reel-queue.log (empty queue or credit guard).'}"))
+
+@contextmanager
+def one_run():
+    """The 09:00 job and the watchdog never run together (both start on wake), so nothing is voiced twice."""
+    lock = Path.home() / "vagent-render/reel-queue.lock"  # outside the iCloud-synced Desktop
+    lock.parent.mkdir(exist_ok=True)
+    with open(lock, "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX); yield
 
 def site():
     """Static review page in out/site (for a Vercel PREVIEW deployment)."""
@@ -401,7 +447,10 @@ if __name__ == "__main__":
     elif cmd == "schedule": schedule()
     elif cmd == "site": site()
     elif cmd == "queue": queue(a[0])
-    elif cmd == "run-queue": run_queue()
+    elif cmd == "run-queue":
+        with one_run(): run_queue()
+    elif cmd == "watchdog":
+        with one_run(): watchdog()
     elif cmd == "stage": stage(a[0])
     elif cmd == "notify": notify(a[0])
     elif cmd == "status":

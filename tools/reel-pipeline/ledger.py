@@ -72,6 +72,11 @@ def release(entry, path=PATH):
     with book(path) as data:
         for m in data.values(): m[:] = [e for e in m if e["id"] != entry]
 
+def recorded(entry, job, charged=None, path=PATH):
+    """Hamsa made the audio: keep its job id on the reservation, before any download can fail."""
+    with book(path) as data:
+        for e in (e for m in data.values() for e in m if e["id"] == entry): e.update(state="synthesized", job=job, hamsa_total_cost=charged)
+
 def settle(entry, seconds, charged=None, job=None, path=PATH):
     """Replace the estimate with the cost of the audio really made. Failed calls are never settled, so they stay charged."""
     with book(path) as data:
