@@ -10,6 +10,7 @@
   pipeline.py status | site | notify "text"
 """
 import html, json, math, os, re, shutil, subprocess, sys, urllib.error, urllib.request, wave
+import http.client, time
 from datetime import timedelta
 from pathlib import Path
 import align, ledger
@@ -85,6 +86,13 @@ def api_key():
     f = Path.home() / "agent-tools/.hamsa-key"
     return os.environ.get("HAMSA_API_KEY") or (f.read_text().strip() if f.exists() else "")
 
+def download(link, tries=5):
+    for n in range(tries):  # the file host sometimes cuts the stream; refetching costs nothing
+        try: return urllib.request.urlopen(urllib.request.Request(link, headers={"User-Agent": "reel-pipeline"}), timeout=120).read()  # no key sent to the file host
+        except (OSError, http.client.HTTPException):
+            if n == tries - 1: raise
+            time.sleep(3 * (n + 1))
+
 def voice(r, d):
     """One Carla request per reel, reused if the script did not change. Returns (wav, seconds) or None."""
     if r.get("take"): d = OUT / r["take"]  # a preview that replays another reel's recording
@@ -112,7 +120,8 @@ def voice(r, d):
         link = (job.get("jobResponse") or {}).get("ttsMediaFile") or job.get("mediaUrl")
         if not link: sys.exit(f"no audio link (job {job.get('id')}, {job.get('status')}); the reserved credits stay counted")
         raw = d / "voice.src"
-        raw.write_bytes(urllib.request.urlopen(urllib.request.Request(link, headers={"User-Agent": "reel-pipeline"}), timeout=120).read())  # no key sent to the file host
+        (d / "link.txt").write_text(link)  # out/ is gitignored: a cut download can be fetched again without a new take
+        raw.write_bytes(download(link))
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-c:a", "pcm_s16le", str(wav)], check=True)
         said.write_text(text)
         with wave.open(str(wav)) as w: ledger.settle(entry, w.getnframes() / w.getframerate(), job.get("totalCost"), job.get("id"))
@@ -294,7 +303,7 @@ def schedule():
             day += timedelta(days=1)
         taken.add(slot); state(s["id"], status="scheduled", slot=slot); print(s["id"], "->", slot, "(hand-off only, not posted)")
 
-def notify(text):
+def send_note(text):
     """Telegram alert to the owner: commits only the note file; the GitHub workflow sends it."""
     note = ROOT / "va-voice-test/round3/note.txt"
     note.write_text(text.strip() + "\n")
@@ -302,6 +311,11 @@ def notify(text):
     subprocess.run([*git, "add", str(note)], check=True)
     subprocess.run([*git, "commit", "-qm", "chore(reels): telegram note [round3 note]", "--", str(note)], check=True)
     subprocess.run([*git, "push", "-q"], check=True)
+
+def notify(text):
+    """A failed alert is only logged: it must not stop a build or hide the real error."""
+    try: send_note(text)
+    except Exception as x: print("telegram note not sent:", x)
 
 # choices are keyed by build, so a re-rendered reel starts undecided
 REVIEW_JS = """

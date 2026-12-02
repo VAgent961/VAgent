@@ -16,7 +16,7 @@
    }
   },
   {
-   "text": "V Agent بيردّ عليه من لستة أغراضك.",
+   "text": "V Agent بيردّ من لستة أغراضك.",
    "evidence": [
     "www/index.html",
     "Customer agents that answer from your own catalog"
@@ -62,5 +62,50 @@
   }
  ],
  "caption": "سؤال بالليل وما حدا رد؟\nV Agent بيردّ على زباينك وبياخد الطلب.\nComment DEMO.\nتابعونا لأنو مننشر ومنشارك كل شي هون.\n\n#VAgent #لبنان #شغل",
- "keyword": "DEMO"
+ "keyword": "DEMO",
+ "hyperframes": true,
+ "ad": {
+  "beats": [
+   {
+    "kind": "inbox",
+    "title": "سؤال|بالليل",
+    "who": "رسايل الزباين",
+    "msgs": [
+     "مرحبا، حدا هون؟",
+     "عندكن منها بعد؟",
+     "قديش سعرها؟"
+    ]
+   },
+   {
+    "kind": "reply",
+    "title": "الجواب|جاهز",
+    "who": "V Agent",
+    "ask": "عندكن منها بعد؟",
+    "answer": "أكيد، موجودة عنّا.",
+    "stamp": "انبعت الردّ"
+   },
+   {
+    "kind": "organize",
+    "title": "الطلب|وصل",
+    "cards": [
+     [
+      "طلبية جديدة",
+      "قطعتين"
+     ],
+     [
+      "وصلت",
+      "بالليل"
+     ]
+    ],
+    "happy": "وإنت مرتاح"
+   },
+   {
+    "kind": "end",
+    "title": "جرّبه|بنفسك",
+    "box": "اكتبوا بالتعليقات",
+    "follow": "تابعونا",
+    "why": "لأنو مننشر ومنشارك كل شي هون"
+   }
+  ]
+ }
 }
