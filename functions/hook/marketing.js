@@ -3,6 +3,7 @@ import { json, bad, body } from '../_lib.js';
 import * as mk from '../_marketing.js';
 import { tick } from '../_publish.js';
 import { generate, history, sameTopic } from '../_autopilot.js';
+import { english } from '../_batch.js';
 
 // POST /hook/marketing
 //  - n8n publisher: header X-VAgent-Secret, {action:"tick"}
@@ -33,9 +34,10 @@ export async function onRequestPost({ request, env }) {
   const secret = request.headers.get('X-VAgent-Secret') || '';
   if (env.WEBHOOK_SECRET && secret === env.WEBHOOK_SECRET) {
     const b = await body(request);
-    if (!['tick', 'generate', 'check'].includes(b.action)) return bad('Unknown action');
+    if (!['tick', 'generate', 'check', 'daily'].includes(b.action)) return bad('Unknown action');
     await mk.schema(env);
     if (b.action === 'tick') return keepAlive(tick(env));
+    if (b.action === 'daily') return keepAlive(english(env).then((result) => ({ result }), (e) => ({ result: `failed: ${e.message.slice(0, 200)}` })));
     try {
       // manual: one new idea in today's language into the render queue (never approves or publishes)
       if (b.action === 'generate') { const r = await generate(env, new Date(), null, undefined, b.pageOptional === true, ['en', 'ar-LB'].includes(b.lang) ? b.lang : ''); return r.post ? json({ id: r.post.id, title: r.post.info.title, first: r.post.scenes[0].say, keyword: r.post.keyword }) : bad(r.skipped, 409); }

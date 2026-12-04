@@ -7,11 +7,12 @@
   pipeline.py schedule              4. gives approved reels the next post slot (hand-off file only)
   pipeline.py queue <id> | run-queue   wait for the credit guard, then voice, build, stage and alert (daily job)
   pipeline.py stage <id>            put a built reel on city.vagent.online/marketing for approval (never approves)
+  pipeline.py batch [--now]           run the batch asked for on /marketing (--now: without being asked)
   pipeline.py watchdog                10:00 check: today's reel staged, else one retry + alert
   pipeline.py status | site | notify "text"
 """
 import html, json, math, os, re, shutil, subprocess, sys, urllib.error, urllib.request, wave
-import fcntl, http.client, time
+import fcntl, http.client, struct, time
 from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
@@ -93,21 +94,50 @@ def audio_seconds(f):
     if subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", str(f), "-f", "null", "-"], capture_output=True, text=True).stderr.strip(): raise ValueError("audio does not decode cleanly")
     return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)], capture_output=True, text=True, check=True).stdout)
 
+def unstream(f):
+    """Hamsa sends a streaming WAV (sizes 0xFFFFFFFF), which the strict decode check calls corrupt: write the real sizes."""
+    b = bytearray(f.read_bytes()); at = b.find(b"data", 12, 200)
+    if b[:4] != b"RIFF" or at < 0 or b[at + 4:at + 8] != b"\xff\xff\xff\xff": return
+    b[4:8] = struct.pack("<I", len(b) - 8); b[at + 4:at + 8] = struct.pack("<I", len(b) - at - 8); f.write_bytes(b)
+
+def refresh(job, d):
+    """A fresh audio link for a recording already paid for (free read; needs a full-access key of the account). Returns '' or why not."""
+    try:
+        got = json.load(urllib.request.urlopen(urllib.request.Request(f"{CFG['voice']['url'].rsplit('/', 1)[0]}/{job['id']}", headers={"Authorization": f"Token {api_key()}", "User-Agent": "reel-pipeline"}), timeout=60))["data"]
+        link = (got.get("jobResponse") or {}).get("ttsMediaFile") or got.get("mediaUrl")
+    except (OSError, ValueError, KeyError) as x:
+        return f"Hamsa would not give a new link ({x}): put a full-access API key of {CFG['account']} in ~/agent-tools/.hamsa-key"
+    if not link or link == job["link"]: return "Hamsa has no newer link"
+    job["link"] = link; (d / "job.json").write_text(json.dumps(job, ensure_ascii=False)); return ""
+
 def download(job, wav, tries=5):
     """Fetches the recording Hamsa already made (free) until it is whole; wav appears only after it passed the checks."""
     raw, part = wav.with_name("voice.src"), wav.with_name("voice.part.wav")
     # Hamsa charges per second, so its cost gives the real length; without it, nobody speaks over 5 words a second
     least = job["totalCost"] / CFG["credits"]["per_minute"] * 60 * .97 - .3 if job.get("totalCost") else len(job["text"].split()) / 5
+    def keep():
+        unstream(raw)
+        got = audio_seconds(raw)
+        if got < least: raise ValueError(f"audio is cut: {got:.1f}s, expected about {least:.1f}s or more")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-c:a", "pcm_s16le", str(part)], check=True)
+        part.replace(wav)
+    bad = (OSError, ValueError, http.client.HTTPException, subprocess.CalledProcessError)
+    if raw.exists():  # an earlier download of this recording may already be whole: no network needed
+        try: return keep()
+        except bad: pass
+    refreshed = False
     for n in range(tries):
         try:
             raw.write_bytes(urllib.request.urlopen(urllib.request.Request(job["link"], headers={"User-Agent": "reel-pipeline"}), timeout=120).read())  # no key sent to the file host
-            got = audio_seconds(raw)
-            if got < least: raise ValueError(f"audio is cut: {got:.1f}s, expected about {least:.1f}s or more")
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-c:a", "pcm_s16le", str(part)], check=True)
-            part.replace(wav); return
-        except (OSError, ValueError, http.client.HTTPException, subprocess.CalledProcessError) as x:
-            if n == tries - 1: sys.exit(f"download failed {tries} times ({x}). Recording {job['id']} is kept: the next run fetches it again, no new credits")
-            time.sleep(3 * (n + 1))
+            return keep()
+        except bad as x:
+            why = str(x)
+            if getattr(x, "code", 0) == 403:  # the signed link expired: asking it again never helps
+                why = "the link expired" if refreshed else refresh(job, wav.parent)
+                if not refreshed and not why: refreshed = True; continue
+            elif n < tries - 1: time.sleep(3 * (n + 1)); continue
+            sys.exit(f"download failed ({x}; {why}). Recording {job['id']} is kept: no new credits")
+    sys.exit(f"download failed. Recording {job['id']} is kept: no new credits")
 
 def saved(text, d):
     """The recording already synthesized for exactly this script, if any."""
@@ -138,6 +168,7 @@ def synthesize(r, d, text):
         sys.exit(f"Hamsa answered {err.code}: {why}")
     job = {k: got.get(k) for k in ("id", "status", "totalCost", "ttsVoiceId", "createdAt")}
     job.update(text=text, entry=entry, link=(got.get("jobResponse") or {}).get("ttsMediaFile") or got.get("mediaUrl"))
+    (d / "voice.src").unlink(missing_ok=True)  # audio of an older recording
     (d / "job.json").write_text(json.dumps(job, ensure_ascii=False))
     ledger.recorded(entry, job["id"], job["totalCost"])
     if not job["link"]: sys.exit(f"no audio link (job {job['id']}, {job['status']}); the reserved credits stay counted")
@@ -407,6 +438,25 @@ def watchdog():
     notify(f"VAgent watchdog: today's Lebanese reel was missing at {now:%H:%M}. " + ("The retry worked: approve it on https://city.vagent.online/marketing before 19:00." if ok else
            f"The retry did NOT fix it, 19:00 is at risk. {why or 'See ~/Library/Logs/vagent/reel-queue.log (empty queue or credit guard).'}"))
 
+def batch(forced=False):
+    """The Start button on /marketing (polled every 10 minutes): today's English reel (server) and Lebanese reel (here),
+    both staged for approval. Never approves or publishes."""
+    if not forced and hq("claim") != "yes": return
+    done = []
+    try:
+        req = urllib.request.Request(CFG["site"] + "/hook/marketing", json.dumps({"action": "daily"}).encode(),
+                                     {"X-VAgent-Secret": (Path.home() / "agent-tools/.vagent-webhook-secret").read_text().strip(), "Content-Type": "application/json", "User-Agent": "reel-pipeline"})
+        done.append("English: " + json.load(urllib.request.urlopen(req, timeout=400))["result"])
+    except Exception as x: done.append(f"English failed: {str(x)[:200]}")
+    try:
+        with one_run():
+            day = str(ledger.now().date())
+            if hq("staged", day) != "yes": run_queue()
+            done.append("Lebanese: ready for approval." if hq("staged", day) == "yes" else "Lebanese: not staged (empty queue or credit guard).")
+    except (Exception, SystemExit) as x: done.append(f"Lebanese failed: {str(x)[:300]}")
+    text = " ".join(done); print("batch:", text)
+    hq("done", text); notify("VAgent batch: " + text + "\nhttps://city.vagent.online/marketing")
+
 @contextmanager
 def one_run():
     """The 09:00 job and the watchdog never run together (both start on wake), so nothing is voiced twice."""
@@ -449,6 +499,7 @@ if __name__ == "__main__":
     elif cmd == "queue": queue(a[0])
     elif cmd == "run-queue":
         with one_run(): run_queue()
+    elif cmd == "batch": batch("--now" in a)
     elif cmd == "watchdog":
         with one_run(): watchdog()
     elif cmd == "stage": stage(a[0])

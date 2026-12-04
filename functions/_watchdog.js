@@ -14,7 +14,7 @@ export const staged = async (env, date, lang) => (await sql(env, `SELECT EXISTS 
   OR (status = 'review' AND video_sha IS NOT NULL AND (auto_day = $1::date
     OR (post->'direction'->>'world' LIKE 'local-%' AND post->'direction'->>'world' NOT LIKE 'local-preview-%' AND (updated_at AT TIME ZONE 'Asia/Beirut')::date = $1::date))))) AS ok`, [date, lang]))[0]?.ok === true;
 
-async function retryEnglish(env, now, date) {
+export async function retryEnglish(env, now, date) {
   const [busy] = await sql(env, "SELECT 1 FROM marketing_posts WHERE auto_day = $1::date AND coalesce(post->>'lang', 'en') = 'en' AND status = 'rendering'", [date]);
   if (busy) return 'It is written but still rendering; the render job keeps trying.';
   // a failed writer keeps its lock for 15 minutes: free only that one, never a writer still at work

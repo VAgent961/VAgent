@@ -103,8 +103,8 @@ Rules: plain calm English. Never mention WhatsApp, free, cost, price, discounts,
 JSON shape:
 {"keyword":"1 or 2 words in CAPITALS","info":{"title":"max 80 chars","summary":"1-2 sentences"},"concept":"the visual world of this video, one sentence","scenes":[{"say":"spoken line","title":"on-screen headline, max 40 chars","shot":"hook|flow|browser|list|approve|alert|cta","mood":"talk|think","items":["up to 4 short on-screen lines"],"chat":["you|agent","scenes 2 and 3 only"]}],"caption":"...","hashtags":["#VAgent"]}
 ${STORY}
-Short spoken sentences with everyday words, one or two per scene. The line is read aloud by a voice engine: no symbols, emoji, web addresses or unexplained abbreviations. A title is 2 to 5 words and adds to the spoken line instead of repeating it. Items are 1 to 4 words each (Claude may be named; never claim it acts without approval) (hook: exactly 2); an approve scene's first item is the drafted message, under 80 characters.
-The "say" lines total 70 to 85 words. Scene 1: a title of at most 3 short words (18 characters), a say of at most 9 words. Scene 7: title "Comment <KEYWORD>". The caption is 2 to 4 sentences, starts with the first line and says "Comment <KEYWORD>".`;
+Short spoken sentences with everyday words, one or two per scene. The line is read aloud by a voice engine: no symbols, emoji, web addresses or unexplained abbreviations. A title is 2 to 5 words and adds to the spoken line instead of repeating it. Items are 1 to 4 words each (Claude may be named; never claim it acts without approval) (hook: exactly 2); an approve scene's first item is the drafted message, under 60 characters. Every item is under 60 characters and no scene has more than 4.
+The "say" lines total 70 to 85 words: scene 1 about 8 words, scenes 2 to 7 about 11 to 13 words each. Scene 1: a title of at most 3 short words (18 characters), a say of at most 9 words. Scene 7: title "Comment <KEYWORD>". The caption is 2 to 4 sentences, starts with the first line and says "Comment <KEYWORD>".`;
 
 // Plain words only, English drafts: nothing on screen or in the voice may sound technical.
 const JARGON = /\b(AI|A\.I\.|agents?|automat\w*|workflows?|bots?|chatbots?|API|CRM)\b/i;
@@ -132,21 +132,35 @@ Example of the voice: "شو بيصير إذا زبون سألك بالليل و�
 const TOPIC = `
 Also return "topic": {"key":"short-english-slug-of-the-business-problem","summary":"one English sentence: the problem and the job the agent does"}. The idea must be new in BOTH languages.`;
 
+// On-screen lines the lint accepts: at most 4, each cut at a word to 60 characters.
+export const shortItems = (list) => (Array.isArray(list) ? list : []).map((x) => { const t = String(x ?? '').trim(); return t.length <= 60 ? t : t.slice(0, 61).replace(/\s+\S*$/, '').slice(0, 60); }).filter(Boolean).slice(0, 4);
+// The writer often forgets "topic"; an English draft carries the same facts in "info".
+export const topicOf = (j, lang) => {
+  const ascii = (s) => String(s || '').replace(/[’‘]/g, "'").replace(/[^\x20-\x7e]/g, '').trim();
+  const own = lang === AR ? ['', ''] : [j.info?.title, j.info?.summary || j.info?.title];
+  const key = slug(j.topic?.key || own[0]), summary = ascii(j.topic?.summary || own[1]).slice(0, 300);
+  return key && summary ? { key, summary } : undefined;
+};
+
 export async function write(env, used, id, lang = 'en') {
   const keys = used.map((o) => o.topic?.key || (!o.page && o.info?.title)).filter(Boolean).join('; ').slice(-3000);
   const list = used.slice(-60).map(brief).join('\n').slice(-9000), until = Date.now() + 18e4, rejected = [];
-  let why = '';
-  for (let i = 0; i < 5 && Date.now() < until; i++) {
+  let why = '', short = null;
+  for (let i = 0; i < 7 && Date.now() < until; i++) {
     const ask = `Start from this situation unless it is already used: ${SEEDS[(used.length + i) % SEEDS.length]}.\n\nTopics already taken, in English or Arabic: ${keys}\n\nAlready used (choose a clearly different problem, keyword and opening line):\n${list}${why ? `\n\nRejected just now:\n${rejected.join('\n')}\nYour last answer was rejected: ${why}. Write a corrected or entirely different one.` : ''}`;
+    // a script of the wrong length is resized, not thrown away
+    const fix = short ? `\n\nResize this draft instead of writing a new one: ${why}. Keep the story, shots and keyword; ${short.n < 65 ? 'lengthen' : 'shorten'} the "say" lines so they total about 76 words (scene 1 stays at 9 words or fewer). Reply with the whole JSON:\n${JSON.stringify(short.j)}` : '';
     let j;
-    try { j = parseJSON(await think(env, SYSTEM + TOPIC + (lang === AR ? LEBANESE : PLAIN), ask)); } catch (e) { why = e.message; continue; } // a slow or busy answer costs one try
+    try { j = parseJSON(await think(env, SYSTEM + TOPIC + (lang === AR ? LEBANESE : PLAIN), ask + fix)); } catch (e) { why = e.message; continue; } // a slow or busy answer costs one try
     if (!j || !Array.isArray(j.scenes)) { why = 'the reply was not complete JSON: answer minified and shorter'; continue; }
-    const scenes = stage(j.scenes).map((s, n) => ({ say: s.say, title: s.title, shot: s.shot, ...(Array.isArray(s.chat) ? { chat: [s.chat[0], s.chat[1]] } : {}), mood: s.mood === 'think' ? 'think' : 'talk', ...(Array.isArray(s.items) && s.items.length ? { items: s.items.slice(0, 4) } : {}), ...(n === j.scenes.length - 1 ? { end: true } : {}) }));
-    const post = { id, lang, topic: j.topic && { key: slug(j.topic.key), summary: String(j.topic.summary || '').slice(0, 300) }, keyword: j.keyword, info: j.info, direction: { world: `auto-${id}`, concept: String(j.concept || scenes[0]?.title || id).slice(0, 200) }, scenes, caption: j.caption, hashtags: tags(j.hashtags) };
+    const scenes = stage(j.scenes).map((s, n) => ({ say: s.say, title: s.title, shot: s.shot, ...(Array.isArray(s.chat) ? { chat: [s.chat[0], s.chat[1]] } : {}), mood: s.mood === 'think' ? 'think' : 'talk', ...(shortItems(s.items).length ? { items: shortItems(s.items) } : {}), ...(n === j.scenes.length - 1 ? { end: true } : {}) }));
+    const post = { id, lang, topic: topicOf(j, lang), keyword: j.keyword, info: j.info, direction: { world: `auto-${id}`, concept: String(j.concept || scenes[0]?.title || id).slice(0, 200) }, scenes, caption: j.caption, hashtags: tags(j.hashtags) };
     const word = lang === AR ? '' : jargon(post);
     const done = lang === AR ? post : withFollow(post);
     why = (word && `Plain words only: remove "${word}"`) || judge(post, used, lang) || lint(done) || await sameTopic(env, post, used);
     if (!why) return done;
+    const n = Number(why.match(/^The spoken script is (\d+) words/)?.[1]);
+    short = lang !== AR && n ? { n, j } : null;
     if (post.info?.title) rejected.push(`- ${post.keyword} | ${post.info.title}`);
   }
   throw new Error('No usable idea: ' + why);

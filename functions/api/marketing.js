@@ -2,6 +2,7 @@ import { sql, json, bad, body } from '../_lib.js';
 import * as mk from '../_marketing.js';
 import * as pub from '../_publish.js';
 import * as ig from '../_instagram.js';
+import * as batch from '../_batch.js';
 
 // Owners and the marketing account (middleware sets data.owner / data.role). GET list or ?video=<id>; POST an action.
 const allowed = (data) => data.role === 'owner' || data.role === 'marketing';
@@ -16,7 +17,7 @@ export async function onRequestGet({ request, env, data }) {
     ORDER BY array_position(ARRAY['review','failed','publishing','scheduled','rendering','published','declined'], status), slot, created_at, id`);
   for (const p of posts) p.caption = pub.captionFor(p.post);
   const account = await ig.user(env);
-  return json({ posts, role: data.role, me: data.owner, dryRun: await pub.dryRun(env), lastTick: await mk.setting(env, 'last_tick'),
+  return json({ posts, batch: await batch.read(env), role: data.role, me: data.owner, dryRun: await pub.dryRun(env), lastTick: await mk.setting(env, 'last_tick'),
     instagram: { connected: await pub.connected(env), live: await pub.isLive(env), name: account?.name || null, type: account?.type || null, expires: await mk.setting(env, 'ig_expires'), refreshed: await mk.setting(env, 'ig_refreshed'), error: await parse(env, 'ig_error') } });
 }
 
@@ -44,6 +45,7 @@ export async function onRequestPost({ request, env, data }) {
       if (!row) err = 'No stored video to test.';
       else { const exp = Math.floor(Date.now() / 1000) + 300; return json({ ok: true, url: `/hook/marketing-media?id=${row.id}&exp=${exp}&sig=${await mk.mediaSig(env, row.id, exp)}` }); }
     }
+    else if (b.action === 'batch') { err = await batch.request(env, who); if (!err) notice = 'Started. The Mac picks it up within 10 minutes.'; }
     else if (b.action === 'dry_run') err = await pub.setDryRun(env, b.on !== false, b.confirm, who);
     else err = 'Unknown action';
   } catch (e) { err = e.message; }

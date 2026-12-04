@@ -196,6 +196,14 @@
       el('div', { className: 'meta', textContent: d.lastTick ? `Publisher last checked ${when(d.lastTick)}${stale ? ' (over an hour ago: check the n8n publisher)' : ''}` : 'The publisher has not checked in yet.' })),
       el('label', { className: 'toggle' }, toggle, el('strong', { textContent: on ? 'ON' : 'OFF' })));
   }
+  function batchCard(d) {
+    const v = d.batch, on = !!v && v.state !== 'done' && Date.now() - Date.parse(v.at) < 36e5;
+    const start = btn('Generate Today’s Reels (EN + AR)', () => { start.disabled = true; send({ action: 'batch' }); }, 'primary'); start.disabled = on;
+    const text = !v ? 'Makes today’s English and Lebanese reels and leaves them here for your approval. The Mac must be awake.'
+      : on ? (v.state === 'running' ? 'The Mac is working on it.' : 'Waiting for the Mac (it checks every 10 minutes).') + ` Asked ${when(v.at)}.`
+        : v.state === 'done' ? `Last run ${when(v.ended)}: ${v.result}` : `The run asked ${when(v.at)} did not finish: check that the Mac is awake.`;
+    $('batch').replaceChildren(start, el('div', { className: 'meta', textContent: text }));
+  }
   function askLive(d) {
     const approved = d.posts.filter((p) => p.status === 'scheduled'), recent = approved.filter((p) => Date.parse(p.slot) <= Date.now() && Date.parse(p.slot) > Date.now() - 6 * 36e5).length;
     const lines = [d.instagram.connected ? `Instagram: WILL publish as @${d.instagram.name}` : 'Instagram: not connected, stays simulated'];
@@ -208,7 +216,7 @@
   $('golive-cancel').addEventListener('click', () => $('golive').close());
   $('golive-yes').addEventListener('click', () => { $('golive').close(); send({ action: 'dry_run', on: false, confirm: 'PUBLISH' }); });
   function signedOut() {
-    $('app').hidden = true; $('login').hidden = false; data = null; progress(); $('tabs').replaceChildren(); $('list').replaceChildren(); $('platforms').replaceChildren(); $('mode').replaceChildren(); $('golive').close(); last = ''; editing = null;
+    $('app').hidden = true; $('login').hidden = false; data = null; progress(); $('tabs').replaceChildren(); $('list').replaceChildren(); $('platforms').replaceChildren(); $('mode').replaceChildren(); $('batch').replaceChildren(); $('golive').close(); last = ''; editing = null;
   }
   $('signin').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -233,7 +241,7 @@
     const d = await r.json(), sig = JSON.stringify(d) + editing;
     data = d; progress();
     if (sig === last || (last && (quiet ? busy() : editing && last))) return; // do not restart videos that are playing
-    last = sig; dryRun(d); $('platforms').replaceChildren(instagram(d.instagram));
+    last = sig; dryRun(d); batchCard(d); $('platforms').replaceChildren(instagram(d.instagram));
     document.querySelectorAll('.owner').forEach((a) => { a.style.visibility = d.role === 'owner' ? '' : 'hidden'; });
     renderList();
   }

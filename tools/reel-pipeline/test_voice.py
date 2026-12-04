@@ -21,4 +21,10 @@ cut[0] = False
 assert round(p.voice(r, d)[1]) == 10
 entries = [e for m in json.loads(path.read_text()).values() for e in m]
 assert len(calls) == 1 and len(entries) == 1 and entries[0]["state"] == "spent", (calls, entries)
+# Hamsa's streaming WAV (no sizes) already on disk is used as it is, even when the link has expired
+stream = bytearray(good); stream[4:8] = stream[40:44] = b"\xff" * 4
+def expired(req, timeout): raise AssertionError("network used for a recording already on disk")
+urllib.request.urlopen = expired
+(d / "voice.wav").unlink(); (d / "voice.src").write_bytes(stream)
+assert round(p.voice(r, d)[1]) == 10 and len(calls) == 1
 print("voice download ok: one synthesis, one charge, cut audio refused")
