@@ -54,6 +54,9 @@ def fact_check(r):
     words = " ".join(l["text"] for l in r["lines"] + [{"text": r["caption"]}])
     bad += [f"formal Arabic word: {w}" for w in MSA if re.search(rf"(?<!\w){w}(?!\w)", words)]
     bad += [f"unprovable claim: {w}" for w in HYPE if w.lower() in words.lower()]
+    # the live review queue's content rule (no WhatsApp, no free/price words): caught here, before any credit is spent
+    rule = re.search(r"export const BANNED = /(.+)/i;", (ROOT / "functions/_marketing.js").read_text())[1]
+    bad += sorted({f"not allowed in a post: {m[0]}" for m in re.finditer(rule, json.dumps(r, ensure_ascii=False), re.I)})
     last = r["lines"][-1]
     if not r.get("preview_only") and (last.get("kind") != "cta" or not (follow_ask(last["text"]) and follow_ask(last.get("say", last["text"])))):
         bad.append("the closing cta line must ask to follow because we post and share everything here (see template.json)")
@@ -423,6 +426,8 @@ def run_queue():
     if not queued(): return print("queue empty")
     rid = queued()[0]
     r = load(rid)
+    if bad := fact_check(r)[1] + shape(r):  # never voice a script that would be refused later
+        notify(f"VAgent reels: {rid} script rejected, 0 credits used: " + "; ".join(bad)[:500]); return print("rejected:", bad)
     if not (have_voice(spoken(r), OUT / rid) or saved(spoken(r), OUT / rid)):  # a saved recording costs nothing
         try: ledger.check(json.loads(ledger.PATH.read_text()) if ledger.PATH.exists() else {}, rid, ledger.estimate(spoken(r)), ledger.now())
         except ledger.Blocked as e:
