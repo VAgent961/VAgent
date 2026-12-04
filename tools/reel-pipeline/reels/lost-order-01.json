@@ -4,52 +4,91 @@
  "title": "طلبية ضاعت",
  "lines": [
   {
-   "text": "طلبية ضاعت بين المسجات؟",
+   "text": "طلبية كاتو لبكرا، ضاعت بين مسجات إنستغرام؟",
    "kind": "hook",
    "scene": {
-    "title": "وين الطلبية؟",
+    "title": "الطلبية ضاعت",
     "shot": "hook",
     "items": [
-     "بدّي تلاتة",
-     "وين صرتو؟"
+     "بدي كاتو لبكرا",
+     "شفتو المسج؟"
     ]
    }
   },
   {
-   "text": "V Agent بياخد الطلب من الزبون.",
+   "text": "إيديك بالعجين، والزبون ناطر، وإذا ما حدا ردّ رح يطلب من محل تاني.",
+   "kind": "hook",
+   "scene": {
+    "title": "رح يروح",
+    "shot": "phone",
+    "chat": [
+     "you",
+     "مرحبا، فيني أطلب كاتو لبكرا؟"
+    ]
+   }
+  },
+  {
+   "text": "هون بيدخل Claude، وبيردّ عالزبون وإنت بشغلك.",
+   "say": "هون بيدخل كلود، وبيردّ عالزبون وإنت بشغلك.",
    "evidence": [
     "www/index.html",
-    "take bookings or orders"
+    "Customer agents that answer from your own catalog"
    ],
    "scene": {
-    "title": "الطلب انأخد",
+    "title": "دخل Claude",
     "shot": "phone",
-    "items": [
-     "طلبية جديدة"
-    ],
     "chat": [
      "agent",
-     "تمام، تلات قطع."
+     "أكيد! أي طعمة بتحبّو؟"
     ]
    }
   },
   {
-   "text": "وكمان بياخد الحجز، بلا ورق وقلم.",
+   "text": "أول شي، بيسأل الزبون عن الطعمة والحجم يلي موجودين بلستتك.",
+   "evidence": [
+    "www/index.html",
+    "Customer agents that answer from your own catalog"
+   ],
+   "scene": {
+    "title": "التفاصيل",
+    "shot": "list",
+    "items": [
+     "الطعمة",
+     "الحجم"
+    ]
+   }
+  },
+  {
+   "text": "تاني شي، بياخد الطلب والموعد، بلا ورقة وقلم وبلا ما توقّف شغلك.",
    "evidence": [
     "www/index.html",
     "take bookings or orders"
    ],
    "scene": {
-    "title": "بلا ورقة",
-    "shot": "list",
+    "title": "الطلب مسجّل",
+    "shot": "flow",
     "items": [
-     "طلب: تلات قطع",
-     "حجز: الجمعة"
+     "الطلب",
+     "الموعد"
     ]
    }
   },
   {
-   "text": "Comment DEMO، وتابعونا لأنو مننشر ومنشارك كل شي هون.",
+   "text": "تالت شي، بتقرا رسالة التأكيد على رواق وبتوافق عليها.",
+   "evidence": [
+    "www/index.html",
+    "A person approves anything that goes out in your name"
+   ],
+   "scene": {
+    "title": "إنت بتأكّد",
+    "shot": "approve",
+    "items": [
+     "طلبك مسجّل: كاتو شوكولا لبكرا. منأكّد؟"
+    ]
+   }
+  },
+  {
+   "text": "Comment DEMO، وتابعونا لأنو مننشر ومنشارك كل شي عالصفحة.",
    "kind": "cta",
    "scene": {
     "title": "Comment DEMO",
@@ -61,50 +100,6 @@
    }
   }
  ],
- "caption": "طلبية ضاعت بين المسجات؟\nV Agent بياخد الطلب أو الحجز من زباينك.\nComment DEMO.\nتابعونا لأنو مننشر ومنشارك كل شي هون.\n\n#VAgent #لبنان #شغل",
- "keyword": "DEMO",
- "hyperframes": true,
- "ad": {
-  "beats": [
-   {
-    "kind": "inbox",
-    "title": "وين|الطلبية؟",
-    "who": "رسايل الزباين",
-    "msgs": [
-     "بدّي تلاتة",
-     "وين صرتو؟"
-    ]
-   },
-   {
-    "kind": "reply",
-    "title": "الطلب|انأخد",
-    "who": "V Agent",
-    "ask": "بدّي تلاتة",
-    "answer": "تمام، تلات قطع.",
-    "stamp": "طلبية جديدة"
-   },
-   {
-    "kind": "organize",
-    "title": "بلا|ورقة",
-    "cards": [
-     [
-      "طلب",
-      "تلات قطع"
-     ],
-     [
-      "حجز",
-      "الجمعة"
-     ]
-    ],
-    "happy": "بلا ورقة"
-   },
-   {
-    "kind": "end",
-    "title": "جرّبه|بنفسك",
-    "box": "اكتبوا بالتعليقات",
-    "follow": "تابعونا",
-    "why": "لأنو مننشر ومنشارك كل شي هون"
-   }
-  ]
- }
+ "caption": "طلبية ضاعت بين المسجات؟\nالزبون بيلاقي جواب، والطلب بيتسجّل.\nComment DEMO.\nتابعونا لأنو مننشر ومنشارك كل شي عالصفحة.\n\n#VAgent #لبنان #شغل",
+ "keyword": "DEMO"
 }

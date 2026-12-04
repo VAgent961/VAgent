@@ -60,7 +60,7 @@ def fact_check(r):
     if not follow_ask(r["caption"]):
         bad.append("the caption needs the follow line (see template.json)")
     if len(spoken(r).split()) > CFG["credits"]["max_words"]:
-        bad.append(f"script is {len(spoken(r).split())} spoken words, limit {CFG['credits']['max_words']} (keeps a take near 0.6 credits)")
+        bad.append(f"script is {len(spoken(r).split())} spoken words, limit {CFG['credits']['max_words']} (keeps a take near 1 credit)")
     if not r.get("preview_only"):  # plain everyday words everywhere
         cards = [{**l.get("scene", {}), "chat": (l.get("scene", {}).get("chat") or ["", ""])[1]} for l in r["lines"]]  # chat[0] is who types, not shown
         screen = json.dumps([r.get("ad"), cards], ensure_ascii=False) + " " + words + " " + spoken(r)
@@ -81,6 +81,22 @@ def fact_check(r):
         else:
             bad.append(f"line {n} has no evidence")
     return rows, bad
+
+# the English reel's seven scenes (functions/_scenario.js BEATS); marketing-render labels and animates this exact order
+BEATS = "hook phone phone list flow approve cta".split()
+
+def shape(r):
+    """Content parity with the English reel: what a new Lebanese script needs before it can be queued."""
+    scenes = [l.get("scene", {}) for l in r["lines"]]
+    if [s.get("shot") for s in scenes] != BEATS: return [f"needs {len(BEATS)} lines with these shots in order: {', '.join(BEATS)}"]
+    bad = ["the Lebanese reel uses the English scene style: remove hyperframes"] if r.get("hyperframes") else []
+    if [(s.get("chat") or [None])[0] for s in scenes] != [None, "you", "agent", None, None, None, None]: bad.append('scene 2 needs a "you" chat, scene 3 an "agent" chat, no other chats')
+    if any(len(s["chat"][1]) > 60 for s in scenes if s.get("chat")): bad.append("a chat bubble is over 60 characters")
+    if not all(s.get("items") for s in [scenes[0], *scenes[3:6]]): bad.append("the hook and the three steps need items")
+    if "Claude" not in r["lines"][2]["text"]: bad.append("scene 3 is the turning point: its line names Claude")
+    if len(r["lines"][0]["text"].split()) > 9: bad.append("the hook is over 9 words")
+    if len(spoken(r).split()) < CFG["credits"]["min_words"]: bad.append(f"script is under {CFG['credits']['min_words']} spoken words (too short next to the English reel)")
+    return bad
 
 def spoken(r):
     return " ".join(l.get("say", l["text"]) for l in r["lines"])
@@ -392,9 +408,8 @@ def save_queue(items):
     OUT.mkdir(exist_ok=True); QUEUE.write_text(json.dumps(items, indent=1))
 
 def queue(rid):
-    bad = fact_check(load(rid))[1]
     r = load(rid)
-    if not (r.get("hyperframes") and len(r.get("ad", {}).get("beats", [])) == len(r["lines"])): bad = bad + ["needs hyperframes: true and one ad beat per line (Claude Pet scene)"]
+    bad = fact_check(r)[1] + shape(r)
     if bad or r.get("preview_only"): sys.exit("not queued:\n" + "\n".join(bad or ["preview only"]))
     if rid not in queued(): save_queue(queued() + [rid])
     print("queued:", ", ".join(queued()))

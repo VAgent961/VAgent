@@ -4,52 +4,91 @@
  "title": "القرار إلك",
  "lines": [
   {
-   "text": "خايف يطلع شي باسمك وإنت مش دريان؟",
+   "text": "زبون بدو موعد، وإنت إيديك براسو لغيرو؟",
    "kind": "hook",
    "scene": {
-    "title": "باسمك إنت",
+    "title": "بدو موعد",
     "shot": "hook",
     "items": [
-     "شو انبعت؟",
-     "مين وافق؟"
+     "في محل اليوم؟",
+     "ردّ عليي"
     ]
    }
   },
   {
-   "text": "V Agent بيحضّر، وإنت يلي بتوافق.",
+   "text": "المسج ناطر بالواتساب، وإنت مش قادر تمسك التلفون، وإذا طوّلت بيحجز عند غيرك.",
+   "kind": "hook",
+   "scene": {
+    "title": "بيحجز برّا",
+    "shot": "phone",
+    "chat": [
+     "you",
+     "معلّم، فيني إجي اليوم العصر؟"
+    ]
+   }
+  },
+  {
+   "text": "هون بيدخل Claude، وبيلقط الحجز قبل ما يروح.",
+   "say": "هون بيدخل كلود، وبيلقط الحجز قبل ما يروح.",
    "evidence": [
     "www/index.html",
-    "A person approves anything that goes out in your name"
+    "take bookings or orders"
    ],
    "scene": {
-    "title": "إنت بتقرّر",
+    "title": "دخل Claude",
     "shot": "phone",
-    "items": [
-     "ناطر موافقتك"
-    ],
     "chat": [
      "agent",
-     "جاهز، بتوافق؟"
+     "أهلا! أي ساعة بتناسبك العصر؟"
     ]
    }
   },
   {
-   "text": "ما بيطلع شي باسمك قبل ما تشوفو.",
+   "text": "أول شي، بياخد من الزبون الساعة يلي بتناسبو والخدمة يلي بدو ياها.",
+   "evidence": [
+    "www/index.html",
+    "take bookings or orders"
+   ],
+   "scene": {
+    "title": "شو بدو",
+    "shot": "list",
+    "items": [
+     "الساعة",
+     "الخدمة"
+    ]
+   }
+  },
+  {
+   "text": "تاني شي، بيرتّب الحجز وبيحضّرلك الرسالة جاهزة.",
+   "evidence": [
+    "www/index.html",
+    "take bookings or orders"
+   ],
+   "scene": {
+    "title": "الحجز جاهز",
+    "shot": "flow",
+    "items": [
+     "الحجز",
+     "الرسالة"
+    ]
+   }
+  },
+  {
+   "text": "تالت شي، ما بيطلع ولا شي باسمك قبل ما تشوفو وتوافق.",
    "evidence": [
     "www/index.html",
     "A person approves anything that goes out in your name"
    ],
    "scene": {
-    "title": "شوف قبل",
-    "shot": "list",
+    "title": "القرار إلك",
+    "shot": "approve",
     "items": [
-     "شفتو",
-     "وافقت"
+     "موعدك اليوم الساعة خمسة. منثبّتو؟"
     ]
    }
   },
   {
-   "text": "Comment DEMO، وتابعونا لأنو مننشر ومنشارك كل شي هون.",
+   "text": "Comment DEMO، وتابعونا لأنو مننشر ومنشارك كل شي عالصفحة.",
    "kind": "cta",
    "scene": {
     "title": "Comment DEMO",
@@ -61,50 +100,6 @@
    }
   }
  ],
- "caption": "كل شي باسمك لازم تشوفو أول.\nمع V Agent إنت يلي بتوافق.\nComment DEMO.\nتابعونا لأنو مننشر ومنشارك كل شي هون.\n\n#VAgent #لبنان #شغل",
- "keyword": "DEMO",
- "hyperframes": true,
- "ad": {
-  "beats": [
-   {
-    "kind": "inbox",
-    "title": "باسمك|إنت",
-    "who": "رسايل الزباين",
-    "msgs": [
-     "شو انبعت؟",
-     "مين وافق؟"
-    ]
-   },
-   {
-    "kind": "reply",
-    "title": "إنت|بتقرّر",
-    "who": "V Agent",
-    "ask": "شو انبعت؟",
-    "answer": "جاهز، بتوافق؟",
-    "stamp": "ناطر موافقتك"
-   },
-   {
-    "kind": "organize",
-    "title": "شوف|قبل",
-    "cards": [
-     [
-      "شفتو",
-      "قبل ما يطلع"
-     ],
-     [
-      "وافقت",
-      "بكبسة منك"
-     ]
-    ],
-    "happy": "القرار إلك"
-   },
-   {
-    "kind": "end",
-    "title": "جرّبه|بنفسك",
-    "box": "اكتبوا بالتعليقات",
-    "follow": "تابعونا",
-    "why": "لأنو مننشر ومنشارك كل شي هون"
-   }
-  ]
- }
+ "caption": "زبون بدو موعد وإنت ملبّك؟\nالحجز بيتحضّر، وإنت يلي بتوافق.\nComment DEMO.\nتابعونا لأنو مننشر ومنشارك كل شي عالصفحة.\n\n#VAgent #لبنان #شغل",
+ "keyword": "DEMO"
 }
