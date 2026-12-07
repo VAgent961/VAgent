@@ -198,7 +198,35 @@
   }
   function batchCard(d) {
     const v = d.batch, on = !!v && v.state !== 'done' && Date.now() - Date.parse(v.at) < 36e5;
-    const start = btn('Generate Today’s Reels (EN + AR)', () => { start.disabled = true; send({ action: 'batch' }); }, 'primary'); start.disabled = on;
+    const start = btn('Generate Today’s Reels (EN + AR)', async () => {
+      start.disabled = true;
+      start.textContent = 'Starting…';
+      const ok = await send({ action: 'batch' });
+      if (ok) {
+        start.textContent = 'Requested';
+        let tries = 0;
+        const poll = setInterval(async () => {
+          const r = await fetch('/api/marketing');
+          if (!r.ok) return;
+          const d = await r.json();
+          const b = d.batch;
+          if (b && b.state === 'done') {
+            clearInterval(poll);
+            start.textContent = 'Generate Today’s Reels (EN + AR)';
+            start.disabled = false;
+            batchCard(d);
+          } else if (++tries > 60) {
+            clearInterval(poll);
+            start.textContent = 'Generate Today’s Reels (EN + AR)';
+            start.disabled = false;
+            batchCard(d);
+          }
+        }, 5000);
+      } else {
+        start.textContent = 'Generate Today’s Reels (EN + AR)';
+        start.disabled = false;
+      }
+    }, 'primary'); start.disabled = on;
     const text = !v ? 'Makes today’s English and Lebanese reels and leaves them here for your approval. The Mac must be awake.'
       : on ? (v.state === 'running' ? 'The Mac is working on it.' : 'Waiting for the Mac (it checks every 10 minutes).') + ` Asked ${when(v.at)}.`
         : v.state === 'done' ? `Last run ${when(v.ended)}: ${v.result}` : `The run asked ${when(v.at)} did not finish: check that the Mac is awake.`;

@@ -4,6 +4,7 @@ import { sql } from './_lib.js';
 import { setting, setSetting } from './_marketing.js';
 import { clock, cutoff, generate } from './_autopilot.js';
 import { staged, retryEnglish } from './_watchdog.js';
+import { AR, SLOT } from './_lang.js';
 
 const STALE = 36e5; // a request or run older than an hour may be started again
 export const read = async (env) => JSON.parse((await setting(env, 'batch')) || 'null');
@@ -31,4 +32,11 @@ export async function english(env, now = new Date()) {
   if (open) return 'one made today is already waiting.';
   const r = await generate(env, now, null, undefined, true, 'en');
   return r.post ? `a new one (${r.post.id}) is rendering; it takes the next 13:30 slot.` : `skipped: ${r.skipped}.`;
+}
+
+export async function arabic(env, now = new Date()) {
+  const c = clock(now);
+  if (await staged(env, c.date, AR)) return 'already ready or approved for today.';
+  if (c.time < SLOT[AR]) return 'before 19:00 cutoff; the Mac will pick it up.';
+  return 'past 19:00 cutoff; too late for today.';
 }
